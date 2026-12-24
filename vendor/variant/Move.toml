@@ -1,0 +1,25 @@
+[package]
+name = "variant"
+edition = "2024"         # edition = "legacy" to use legacy (pre-2024) Move
+# license = ""           # e.g., "MIT", "GPL", "Apache 2.0"
+# authors = ["..."]      # e.g., ["Joe Smith (joesmith@noemail.com)", "John Snow (johnsnow@noemail.com)"]
+
+[dependencies]
+core = { local = "../core" }
+
+# Per-env deploy targets. dev/test/uat/ptu/live are independent deployments on the same
+# testnet chain (distinguished by name);
+[environments]
+dev = "4c78adac"
+test = "4c78adac"
+uat = "4c78adac"
+ptu = "4c78adac"
+live = "4c78adac"  # testnet until mainnet launch; then "35834a8a"
+# Pelusium overlay: same chain-id alias so -e testnet_stillness resolves this
+# vendored snapshot. Implicit testnet is a system env and cannot be redeclared.
+# Not a new deployment; published-at stays on pelusium-delivery's dependency
+# edge (C7 rehearsal bundle).
+testnet_stillness = "4c78adac"
+
+# Read more about the package management system options:
+# https://docs.sui.io/guides/developer/packages/move-package-management

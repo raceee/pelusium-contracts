@@ -1,0 +1,10 @@
+Vendored EVE Frontier world-contracts
+====================================
+
+Source:  https://github.com/evefrontier/world-contracts
+Paths:   contracts/core, contracts/creation, contracts/variant, contracts/power, contracts/inventory
+Version: 1.1.27
+Commit:  7415c4f14bd68f0a60f550ed5812c30f2b7dc9c5
+License: MIT (see LICENSE). Copyright (c) 2025 - present CCP ehf.
+
+Local change: each Move.toml adds a testnet_stillness environment alias.

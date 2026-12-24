@@ -1,0 +1,19 @@
+[package]
+name = "pelusium_jobs"
+edition = "2024"
+
+[dependencies]
+# Vendored world-contracts v1.1.27 / 7415c4f14bd68f0a60f550ed5812c30f2b7dc9c5
+# (live source on chain 4c78adac). Not tag v1.1.30 / a9ad513d.
+# published-at is CCP live v1 (record 1.1.27, original-id = published-at).
+# testnet_stillness is a chain-id alias overlay on vendor/*/Move.toml so
+# `sui move test -e testnet_stillness` resolves this snapshot.
+core = { local = "vendor/core", published-at = "0x69391a9f041505d76bca1377f013a71c3330512925a2ba8b66585cd459a63c68" }
+creation = { local = "vendor/creation", published-at = "0xb62f90d0907fc4a76d94b8ff3446ef17f44a203663c6d85945ed54d628042281" }
+variant = { local = "vendor/variant", published-at = "0x36c569fed82d786c3fe6edc31e85252df8d6ac585da471f86c2a2b04aeaafc4f" }
+power = { local = "vendor/power", published-at = "0x83d87ac49045b7a439fb03ea9453bbfa75b783a733a13ae90145fed943e2c72f" }
+inventory = { local = "vendor/inventory", published-at = "0x08f6ccd3c9759f6982d9275d4300315f4d3daf58db106435efb344498b5da53d" }
+
+[environments]
+dev = "4c78adac"
+testnet_stillness = "4c78adac"
