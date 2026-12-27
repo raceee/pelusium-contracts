@@ -1,6 +1,9 @@
 /// Compatible org/team designation on `Job` via a dynamic field.
-/// Membership is Armature board membership (`ou::is_governance_member`), live
-/// at accept. Staked OUs have no member list and cannot be a gate.
+/// Membership is live Armature board membership (`ou::is_governance_member`)
+/// of the gate unit or a current descendant SubOU. Parent-child is the live
+/// vault proof: parent `CapabilityVault` holds the child's `controller_cap_id`.
+/// Client-supplied ids are not trusted; each hop is checked against those objects.
+/// Staked OUs have no member list and cannot be a gate.
 module pelusium_jobs::org_gate;
 
 use armature::capability_vault::CapabilityVault;
@@ -11,7 +14,7 @@ use sui::clock::Clock;
 use sui::coin::{Self, Coin};
 use sui::dynamic_field;
 use sui::event;
-use sui::object::{Self, ID};
+use sui::object::ID;
 use sui::sui::SUI;
 use sui::tx_context::{Self, TxContext};
 use variant::variant::Variant;
@@ -52,6 +55,21 @@ const ETeamIsOrg: vector<u8> = b"team must be different from the organization";
 const ENotOpen: vector<u8> = b"organization gate can only be set while the job is Open";
 #[error(code = 14)]
 const ENotDesignated: vector<u8> = b"only the designated freighter may accept";
+#[error(code = 15)]
+const EAncestryTooDeep: vector<u8> = b"organization ancestry is too deep";
+#[error(code = 16)]
+const EAncestryIncomplete: vector<u8> = b"team designation needs a parent hop to the organization";
+
+const MAX_ANCESTRY_HOPS: u8 = 16;
+
+/// Hot-potato proof that `descendant` sits at or under `ancestor` in the
+/// current Armature parent-child tree. `ancestry_start` is the unit itself;
+/// `ancestry_extend` walks toward the root using live vault membership.
+public struct Ancestry {
+    descendant: ID,
+    ancestor: ID,
+    hops: u8,
+}
 
 public struct OrgGate has store, copy, drop {
     org: ID,
@@ -87,39 +105,74 @@ fun share_org_gated(mut job: Job, org: &OU, ctx: &TxContext) {
     job::share_created(job);
 }
 
-fun share_team_gated(mut job: Job, org: &OU, team: &OU, org_vault: &CapabilityVault, ctx: &TxContext) {
-    set_team_gate(&mut job, org, team, org_vault, ctx);
+fun share_team_gated(mut job: Job, org: &OU, team: &OU, ancestry: Ancestry, ctx: &TxContext) {
+    set_team_gate(&mut job, org, team, ancestry, ctx);
     job::share_created(job);
 }
 
-/// Restrict Accept to the current board of `org`.
+/// Proof that `unit` is its own ancestor (direct member of that unit).
+public fun ancestry_start(unit: &OU): Ancestry {
+    let id = ou::id(unit);
+    Ancestry { descendant: id, ancestor: id, hops: 0 }
+}
+
+/// One live parent hop: `parent_vault` belongs to `parent` and currently
+/// holds `child`'s controller cap. The incoming proof's ancestor must be `child`.
+public fun ancestry_extend(
+    proof: Ancestry,
+    parent: &OU,
+    parent_vault: &CapabilityVault,
+    child: &OU,
+): Ancestry {
+    assert!(proof.hops < MAX_ANCESTRY_HOPS, EAncestryTooDeep);
+    assert!(ou::id(child) == proof.ancestor, EOrgMismatch);
+    assert!(!ou::is_staked(parent), EStakedOu);
+    assert!(!ou::is_staked(child), EStakedOu);
+    let control = ou::controller_cap_id(child);
+    assert!(option::is_some(control), ETeamNotSubOu);
+    assert!(parent_vault.ou_id() == ou::id(parent), EWrongVault);
+    assert!(parent_vault.contains(*option::borrow(control)), ETeamNotInOrg);
+    let Ancestry { descendant, ancestor: _, hops } = proof;
+    Ancestry {
+        descendant,
+        ancestor: ou::id(parent),
+        hops: hops + 1,
+    }
+}
+
+fun destroy_ancestry(proof: Ancestry) {
+    let Ancestry { descendant: _, ancestor: _, hops: _ } = proof;
+}
+
+fun assert_team_under_org(org: &OU, team: &OU, proof: Ancestry) {
+    assert!(ou::id(team) != ou::id(org), ETeamIsOrg);
+    assert!(ou::id(team) == proof.descendant, EOrgMismatch);
+    assert!(ou::id(org) == proof.ancestor, EOrgMismatch);
+    assert!(proof.hops >= 1, EAncestryIncomplete);
+    destroy_ancestry(proof);
+}
+
+/// Restrict Accept to the current board of `org` and every current descendant team.
 public fun set_org_gate(job: &mut Job, org: &OU, ctx: &TxContext) {
     assert_poster_open(job, ctx);
     assert!(!ou::is_staked(org), EStakedOu);
     write_gate(job, ou::id(org), option::none());
 }
 
-/// Restrict Accept to the current board of `team`, a direct SubOU of `org`.
-/// `org_vault` must be that organization's capability vault and hold the
-/// team's registered controller (nested teams are not a direct child).
+/// Restrict Accept to `team` and its current descendant subteams. `ancestry`
+/// must prove `team` sits under `org` via live vault hops (direct child is one hop).
 public fun set_team_gate(
     job: &mut Job,
     org: &OU,
     team: &OU,
-    org_vault: &CapabilityVault,
+    ancestry: Ancestry,
     ctx: &TxContext,
 ) {
     assert_poster_open(job, ctx);
     assert!(!ou::is_staked(org), EStakedOu);
     assert!(!ou::is_staked(team), EStakedOu);
-    let org_id = ou::id(org);
-    let team_id = ou::id(team);
-    assert!(org_id != team_id, ETeamIsOrg);
-    let control = ou::controller_cap_id(team);
-    assert!(option::is_some(control), ETeamNotSubOu);
-    assert!(org_vault.ou_id() == org_id, EWrongVault);
-    assert!(org_vault.contains(*option::borrow(control)), ETeamNotInOrg);
-    write_gate(job, org_id, option::some(team_id));
+    assert_team_under_org(org, team, ancestry);
+    write_gate(job, ou::id(org), option::some(ou::id(team)));
 }
 
 /// Drawdown create with an organization gate. Gate is set before share, so
@@ -156,7 +209,7 @@ public fun create_job_for_org(
     );
 }
 
-/// Drawdown create restricted to a direct team of `org`.
+/// Drawdown create restricted to `team` and its descendant subteams.
 public fun create_job_for_team(
     cfg: &mut Config,
     freight: Coin<SUI>,
@@ -174,7 +227,7 @@ public fun create_job_for_team(
     collateral_mist: u64,
     org: &OU,
     team: &OU,
-    org_vault: &CapabilityVault,
+    ancestry: Ancestry,
     clock: &Clock,
     ctx: &mut TxContext,
 ) {
@@ -188,7 +241,7 @@ public fun create_job_for_team(
         ),
         org,
         team,
-        org_vault,
+        ancestry,
         ctx,
     );
 }
@@ -226,7 +279,7 @@ public fun create_single_haul_job_for_org(
     );
 }
 
-/// BondedHaul create restricted to a direct team of `org`.
+/// BondedHaul create restricted to `team` and its descendant subteams.
 public fun create_single_haul_job_for_team(
     cfg: &mut Config,
     freight: Coin<SUI>,
@@ -244,7 +297,7 @@ public fun create_single_haul_job_for_team(
     collateral_mist: u64,
     org: &OU,
     team: &OU,
-    org_vault: &CapabilityVault,
+    ancestry: Ancestry,
     clock: &Clock,
     ctx: &mut TxContext,
 ) {
@@ -258,7 +311,7 @@ public fun create_single_haul_job_for_team(
         ),
         org,
         team,
-        org_vault,
+        ancestry,
         ctx,
     );
 }
@@ -312,14 +365,26 @@ public(package) fun assert_may_accept(job: &Job, sender: address) {
     if (option::is_some(&job::designated_freighter(job))) abort ENotDesignated;
 }
 
-/// Org/team accept: designated wallet, or current board of the gate OU.
-public(package) fun assert_may_accept_unit(job: &Job, sender: address, unit: &OU) {
-    if (designated_ok(job, sender)) return;
-    if (has_gate(job)) {
-        let expected = option::destroy_some(gate_unit(job));
-        assert!(ou::id(unit) == expected, EOrgMismatch);
-        assert!(ou::is_governance_member(unit, sender), ENotOrgMember);
+/// Org/team accept: designated wallet, or current member of `unit` whose
+/// ancestry ancestor is the gate (the team if set, else the organization).
+public(package) fun assert_may_accept_unit(
+    job: &Job,
+    sender: address,
+    unit: &OU,
+    ancestry: Ancestry,
+) {
+    if (designated_ok(job, sender)) {
+        destroy_ancestry(ancestry);
         return
     };
+    if (has_gate(job)) {
+        let expected = option::destroy_some(gate_unit(job));
+        assert!(ou::id(unit) == ancestry.descendant, EOrgMismatch);
+        assert!(ancestry.ancestor == expected, EOrgMismatch);
+        assert!(ou::is_governance_member(unit, sender), ENotOrgMember);
+        destroy_ancestry(ancestry);
+        return
+    };
+    destroy_ancestry(ancestry);
     if (option::is_some(&job::designated_freighter(job))) abort ENotDesignated;
 }

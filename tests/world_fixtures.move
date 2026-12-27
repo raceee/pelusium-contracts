@@ -1345,13 +1345,78 @@ public fun create_bonded_for_team(
     let vault = ts::take_shared_by_id<CapabilityVault>(scenario, vault_id);
     let clk = clock::create_for_testing(scenario.ctx());
     let freight = mint_sui(default_freight(), scenario.ctx());
+    let ancestry = org_gate::ancestry_extend(
+        org_gate::ancestry_start(&team),
+        &org,
+        &vault,
+        &team,
+    );
     org_gate::create_single_haul_job_for_team(
         &mut cfg, freight, option::none(), &source, &src_cap, &dest_e, &dest_cap,
         &variant, type_a(), default_qty(), designated, min_window(), far_deadline(), 0,
-        &org, &team, &vault, &clk, scenario.ctx(),
+        &org, &team, ancestry, &clk, scenario.ctx(),
     );
     clk.destroy_for_testing();
     ts::return_shared(vault);
+    ts::return_shared(team);
+    ts::return_shared(org);
+    ts::return_immutable(variant);
+    ts::return_to_sender(scenario, src_cap);
+    ts::return_to_sender(scenario, dest_cap);
+    ts::return_shared(source);
+    ts::return_shared(dest_e);
+    ts::return_shared(cfg);
+    take_created_job(scenario, owner)
+}
+
+/// BondedHaul create gated to a nested team (two live vault hops) before share.
+public fun create_bonded_for_nested_team(
+    scenario: &mut ts::Scenario,
+    owner: address,
+    src: ID,
+    dest: ID,
+    org_id: ID,
+    team_id: ID,
+    nested_id: ID,
+    org_vault_id: ID,
+    team_vault_id: ID,
+    designated: Option<address>,
+): ID {
+    let record_id = ensure_units_variant(scenario, type_a(), 1);
+    ts::next_tx(scenario, owner);
+    let mut cfg = take_cfg(scenario);
+    let source = ts::take_shared_by_id<Entity>(scenario, src);
+    let dest_e = ts::take_shared_by_id<Entity>(scenario, dest);
+    let src_cap = ts::take_from_sender_by_id<AccessCap>(scenario, *option::borrow(&source.access_cap_id()));
+    let dest_cap = ts::take_from_sender_by_id<AccessCap>(scenario, *option::borrow(&dest_e.access_cap_id()));
+    let variant = ts::take_immutable_by_id<Variant>(scenario, record_id);
+    let org = ts::take_shared_by_id<OU>(scenario, org_id);
+    let team = ts::take_shared_by_id<OU>(scenario, team_id);
+    let nested = ts::take_shared_by_id<OU>(scenario, nested_id);
+    let org_vault = ts::take_shared_by_id<CapabilityVault>(scenario, org_vault_id);
+    let team_vault = ts::take_shared_by_id<CapabilityVault>(scenario, team_vault_id);
+    let clk = clock::create_for_testing(scenario.ctx());
+    let freight = mint_sui(default_freight(), scenario.ctx());
+    let ancestry = org_gate::ancestry_extend(
+        org_gate::ancestry_extend(
+            org_gate::ancestry_start(&nested),
+            &team,
+            &team_vault,
+            &nested,
+        ),
+        &org,
+        &org_vault,
+        &team,
+    );
+    org_gate::create_single_haul_job_for_team(
+        &mut cfg, freight, option::none(), &source, &src_cap, &dest_e, &dest_cap,
+        &variant, type_a(), default_qty(), designated, min_window(), far_deadline(), 0,
+        &org, &nested, ancestry, &clk, scenario.ctx(),
+    );
+    clk.destroy_for_testing();
+    ts::return_shared(team_vault);
+    ts::return_shared(org_vault);
+    ts::return_shared(nested);
     ts::return_shared(team);
     ts::return_shared(org);
     ts::return_immutable(variant);

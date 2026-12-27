@@ -16,7 +16,7 @@ use pelusium_jobs::courier_trust::{Self, CourierExposure, VerifiedTrust};
 use pelusium_jobs::events;
 use pelusium_jobs::forfeit;
 use pelusium_jobs::job::{Self, Job};
-use pelusium_jobs::org_gate;
+use pelusium_jobs::org_gate::{Self, Ancestry};
 use pelusium_jobs::proofs;
 use pelusium_jobs::qty;
 
@@ -78,12 +78,13 @@ public fun accept_for_org(
     source: &Entity,
     dest: &Entity,
     org: &OU,
+    ancestry: Ancestry,
     bond: Coin<SUI>,
     clock: &Clock,
     ctx: &mut TxContext,
 ) {
     let freighter = tx_context::sender(ctx);
-    org_gate::assert_may_accept_unit(job, freighter, org);
+    org_gate::assert_may_accept_unit(job, freighter, org, ancestry);
     accept_body(job, cfg, exposure, trust, acl, source, dest, bond, clock, ctx)
 }
 

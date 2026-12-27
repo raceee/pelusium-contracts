@@ -20,6 +20,13 @@ public fun contains(self: &CapabilityVault, cap_id: ID): bool {
 }
 
 #[test_only]
+public fun remove_cap(self: &mut CapabilityVault, cap_id: ID) {
+    if (self.cap_ids.contains(&cap_id)) {
+        self.cap_ids.remove(&cap_id);
+    };
+}
+
+#[test_only]
 public fun share_vault(ou_id: ID, cap_ids: vector<ID>, ctx: &mut TxContext): ID {
     let mut set = vec_set::empty<ID>();
     cap_ids.do!(|id| {
