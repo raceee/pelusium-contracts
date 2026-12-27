@@ -3,6 +3,7 @@
 /// M-3: every unpicked claim end releases trust (or queues if no exposure).
 module pelusium_jobs::drawdown;
 
+use armature::ou::OU;
 use core::admin_service::AdminACL;
 use core::entity::Entity;
 use sui::clock::{Self, Clock};
@@ -17,6 +18,7 @@ use pelusium_jobs::courier_trust::{Self, CourierExposure, VerifiedTrust};
 use pelusium_jobs::events;
 use pelusium_jobs::forfeit;
 use pelusium_jobs::job::{Self, Job};
+use pelusium_jobs::org_gate;
 use pelusium_jobs::proofs;
 use pelusium_jobs::qty;
 
@@ -58,6 +60,41 @@ const EAfterDeadline: vector<u8> =
 /// jobs need a live job-scoped approval; pickup_deadline is min(now+ttl,
 /// approval expiry) (H-1).
 public fun claim_remainder(
+    job: &mut Job,
+    cfg: &Config,
+    exposure: &mut CourierExposure,
+    trust: Option<VerifiedTrust>,
+    acl: &AdminACL,
+    source: &Entity,
+    bond: Coin<SUI>,
+    ttl_ms: u64,
+    clock: &Clock,
+    ctx: &mut TxContext,
+) {
+    let freighter = tx_context::sender(ctx);
+    org_gate::assert_may_accept(job, freighter);
+    claim_remainder_body(job, cfg, exposure, trust, acl, source, bond, ttl_ms, clock, ctx)
+}
+
+public fun claim_remainder_for_org(
+    job: &mut Job,
+    cfg: &Config,
+    exposure: &mut CourierExposure,
+    trust: Option<VerifiedTrust>,
+    acl: &AdminACL,
+    source: &Entity,
+    org: &OU,
+    bond: Coin<SUI>,
+    ttl_ms: u64,
+    clock: &Clock,
+    ctx: &mut TxContext,
+) {
+    let freighter = tx_context::sender(ctx);
+    org_gate::assert_may_accept_unit(job, freighter, org);
+    claim_remainder_body(job, cfg, exposure, trust, acl, source, bond, ttl_ms, clock, ctx)
+}
+
+fun claim_remainder_body(
     job: &mut Job,
     cfg: &Config,
     exposure: &mut CourierExposure,

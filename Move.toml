@@ -13,6 +13,9 @@ creation = { local = "vendor/creation", published-at = "0xb62f90d0907fc4a76d94b8
 variant = { local = "vendor/variant", published-at = "0x36c569fed82d786c3fe6edc31e85252df8d6ac585da471f86c2a2b04aeaafc4f" }
 power = { local = "vendor/power", published-at = "0x83d87ac49045b7a439fb03ea9453bbfa75b783a733a13ae90145fed943e2c72f" }
 inventory = { local = "vendor/inventory", published-at = "0x08f6ccd3c9759f6982d9275d4300315f4d3daf58db106435efb344498b5da53d" }
+# Cycle 8 live armature_framework (membership reads only). Stub sources in
+# vendor/armature; on-chain calls go to this published-at.
+armature = { local = "vendor/armature", published-at = "0x32b1f98d0083a082e6b75a62471960c07f54efc6f37bf620278d06b2fd8e9a32" }
 
 [environments]
 dev = "4c78adac"

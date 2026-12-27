@@ -1,0 +1,16 @@
+[package]
+name = "armature"
+edition = "2024"
+version = "0.0.1"
+published-at = "0x32b1f98d0083a082e6b75a62471960c07f54efc6f37bf620278d06b2fd8e9a32"
+
+# Compile/test stub of Cycle 8 `armature_framework` membership reads only
+# (`ou::is_governance_member`, `controller_cap_id`, `capability_vault::contains`).
+# published-at is the live Cycle 8 package; upgrade bytecode calls that package.
+# Not Armature's full framework, hauling agreements, treasury, or voting.
+
+[dependencies]
+
+[environments]
+dev = "4c78adac"
+testnet_stillness = "4c78adac"

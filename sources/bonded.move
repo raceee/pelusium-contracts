@@ -2,6 +2,7 @@
 /// SLA+72h reclaim grace live here only (v2 M-1). Drawdown never calls this.
 module pelusium_jobs::bonded;
 
+use armature::ou::OU;
 use core::admin_service::AdminACL;
 use core::entity::Entity;
 use sui::clock::{Self, Clock};
@@ -15,6 +16,7 @@ use pelusium_jobs::courier_trust::{Self, CourierExposure, VerifiedTrust};
 use pelusium_jobs::events;
 use pelusium_jobs::forfeit;
 use pelusium_jobs::job::{Self, Job};
+use pelusium_jobs::org_gate;
 use pelusium_jobs::proofs;
 use pelusium_jobs::qty;
 
@@ -31,6 +33,7 @@ const ETooEarly: vector<u8> = b"unpicked reclaim is not yet due";
 #[error(code = 5)]
 const EInCustody: vector<u8> = b"cannot reclaim after pickup";
 #[error(code = 6)]
+#[allow(unused_const)]
 const EDesignated: vector<u8> = b"only the designated freighter may accept";
 #[error(code = 7)]
 const ETerminal: vector<u8> = b"job is already terminal";
@@ -53,6 +56,41 @@ public fun accept(
     job: &mut Job,
     cfg: &Config,
     exposure: &mut CourierExposure,
+    trust: Option<VerifiedTrust>,
+    acl: &AdminACL,
+    source: &Entity,
+    dest: &Entity,
+    bond: Coin<SUI>,
+    clock: &Clock,
+    ctx: &mut TxContext,
+) {
+    let freighter = tx_context::sender(ctx);
+    org_gate::assert_may_accept(job, freighter);
+    accept_body(job, cfg, exposure, trust, acl, source, dest, bond, clock, ctx)
+}
+
+public fun accept_for_org(
+    job: &mut Job,
+    cfg: &Config,
+    exposure: &mut CourierExposure,
+    trust: Option<VerifiedTrust>,
+    acl: &AdminACL,
+    source: &Entity,
+    dest: &Entity,
+    org: &OU,
+    bond: Coin<SUI>,
+    clock: &Clock,
+    ctx: &mut TxContext,
+) {
+    let freighter = tx_context::sender(ctx);
+    org_gate::assert_may_accept_unit(job, freighter, org);
+    accept_body(job, cfg, exposure, trust, acl, source, dest, bond, clock, ctx)
+}
+
+fun accept_body(
+    job: &mut Job,
+    cfg: &Config,
+    exposure: &mut CourierExposure,
     mut trust: Option<VerifiedTrust>,
     acl: &AdminACL,
     source: &Entity,
@@ -68,10 +106,6 @@ public fun accept(
     assert!(!job::has_assignment(job), EHasAssignment);
     job::clear_source_missing(job);
     let freighter = tx_context::sender(ctx);
-    let designated = job::designated_freighter(job);
-    if (option::is_some(&designated)) {
-        assert!(*option::borrow(&designated) == freighter, EDesignated);
-    };
     proofs::assert_not_self_dealing(
         freighter,
         job::poster(job),
