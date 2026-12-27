@@ -24,26 +24,16 @@ use pelusium_jobs::config::{Self, AdminCap, Config};
 /// type from the same backend key can never parse as a trust limit.
 const TRUST_LIMIT_DOMAIN: vector<u8> = b"pelusium:trust_limit:v1";
 
-#[error(code = 0)]
-const EBadSignature: vector<u8> = b"trust limit signature invalid";
-#[error(code = 1)]
-const EWrongCourier: vector<u8> = b"trust limit is for a different courier";
-#[error(code = 2)]
-const EExpired: vector<u8> = b"trust limit expired";
-#[error(code = 3)]
-const ETtlTooLong: vector<u8> = b"trust limit lifetime exceeds the configured maximum";
-#[error(code = 4)]
-const EPolicyVersion: vector<u8> = b"trust limit policy version is not current";
-#[error(code = 5)]
-const EWrongExposure: vector<u8> = b"trust limit or exposure table is not this deployment's";
-#[error(code = 6)]
-const EPaused: vector<u8> = b"trust admissions are paused";
-#[error(code = 7)]
-const EExposureUnderflow: vector<u8> = b"exposure release exceeds recorded exposure";
-#[error(code = 8)]
-const EZeroTtl: vector<u8> = b"max trust limit lifetime must be positive";
-#[error(code = 9)]
-const ENoRoom: vector<u8> = b"trust cap has no room for this load";
+const EBadSignature: u64 = 0;
+const EWrongCourier: u64 = 1;
+const EExpired: u64 = 2;
+const ETtlTooLong: u64 = 3;
+const EPolicyVersion: u64 = 4;
+const EWrongExposure: u64 = 5;
+const EPaused: u64 = 6;
+const EExposureUnderflow: u64 = 7;
+const EZeroTtl: u64 = 8;
+const ENoRoom: u64 = 9;
 
 /// Shared. Who signs limits, which policy version is current, and how long a
 /// limit may live. Bumping `policy_version` invalidates every outstanding limit.

@@ -23,42 +23,23 @@ use pelusium_jobs::job::{Self, Job};
 
 const ORG_GATE_DF: vector<u8> = b"org_gate_v1";
 
-#[error(code = 0)]
-const ENotPoster: vector<u8> = b"only the poster may set this organization gate";
-#[error(code = 1)]
-const ETerminal: vector<u8> = b"job is already terminal";
-#[error(code = 2)]
-const EHasClaim: vector<u8> = b"live exclusive claim blocks this action";
-#[error(code = 3)]
-const EHasAssignment: vector<u8> = b"assigned BondedHaul cannot change this gate";
-#[error(code = 4)]
-const EStakedOu: vector<u8> = b"this organization has no member list";
-#[error(code = 5)]
-const ETeamNotSubOu: vector<u8> = b"team must be a nested unit of the organization";
-#[error(code = 6)]
-const ETeamNotInOrg: vector<u8> = b"team is not a unit of this organization";
-#[error(code = 7)]
-const EWrongVault: vector<u8> = b"vault does not belong to this organization";
-#[error(code = 8)]
-const EOrgMismatch: vector<u8> = b"organization object does not match this job";
-#[error(code = 9)]
-const EOrgObjectRequired: vector<u8> =
-    b"this job is restricted to an organization; pass that organization";
-#[error(code = 10)]
-const ENotOrgMember: vector<u8> =
-    b"sender is not a current member of the designated organization";
-#[error(code = 11)]
-const EAlreadyGated: vector<u8> = b"organization gate is already set";
-#[error(code = 12)]
-const ETeamIsOrg: vector<u8> = b"team must be different from the organization";
-#[error(code = 13)]
-const ENotOpen: vector<u8> = b"organization gate can only be set while the job is Open";
-#[error(code = 14)]
-const ENotDesignated: vector<u8> = b"only the designated freighter may accept";
-#[error(code = 15)]
-const EAncestryTooDeep: vector<u8> = b"organization ancestry is too deep";
-#[error(code = 16)]
-const EAncestryIncomplete: vector<u8> = b"team designation needs a parent hop to the organization";
+const ENotPoster: u64 = 0;
+const ETerminal: u64 = 1;
+const EHasClaim: u64 = 2;
+const EHasAssignment: u64 = 3;
+const EStakedOu: u64 = 4;
+const ETeamNotSubOu: u64 = 5;
+const ETeamNotInOrg: u64 = 6;
+const EWrongVault: u64 = 7;
+const EOrgMismatch: u64 = 8;
+const EOrgObjectRequired: u64 = 9;
+const ENotOrgMember: u64 = 10;
+const EAlreadyGated: u64 = 11;
+const ETeamIsOrg: u64 = 12;
+const ENotOpen: u64 = 13;
+const ENotDesignated: u64 = 14;
+const EAncestryTooDeep: u64 = 15;
+const EAncestryIncomplete: u64 = 16;
 
 const MAX_ANCESTRY_HOPS: u8 = 16;
 

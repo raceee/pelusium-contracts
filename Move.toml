@@ -16,6 +16,9 @@ inventory = { local = "vendor/inventory", published-at = "0x08f6ccd3c9759f6982d9
 # Cycle 8 live armature_framework (membership reads only). Stub sources in
 # vendor/armature; on-chain calls go to this published-at.
 armature = { local = "vendor/armature", published-at = "0x32b1f98d0083a082e6b75a62471960c07f54efc6f37bf620278d06b2fd8e9a32" }
+# Armature 0x32b1f98d… links this staking package. Compatible upgrades must
+# keep that linkage or sui client upgrade aborts PublishUpgradeMissingDependency.
+staking = { local = "vendor/staking", published-at = "0xdaadaa80a26f772cb0fb9d8ed8ecc1562b70f3382840e8909bb065acba7c8ed7" }
 
 [environments]
 dev = "4c78adac"

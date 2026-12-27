@@ -10,6 +10,7 @@ published-at = "0x32b1f98d0083a082e6b75a62471960c07f54efc6f37bf620278d06b2fd8e9a
 # Not Armature's full framework, hauling agreements, treasury, or voting.
 
 [dependencies]
+staking = { local = "../staking", published-at = "0xdaadaa80a26f772cb0fb9d8ed8ecc1562b70f3382840e8909bb065acba7c8ed7" }
 
 [environments]
 dev = "4c78adac"

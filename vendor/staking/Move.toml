@@ -1,0 +1,15 @@
+[package]
+name = "staking"
+edition = "2024"
+version = "0.0.1"
+published-at = "0xdaadaa80a26f772cb0fb9d8ed8ecc1562b70f3382840e8909bb065acba7c8ed7"
+
+# Linkage-only stub of live Cycle 8 `staking` (`0xdaadaa80…`). Armature's
+# on-chain package lists this in its linkage_table; jobs upgrades must too.
+# Not staking's full on-chain API.
+
+[dependencies]
+
+[environments]
+dev = "4c78adac"
+testnet_stillness = "4c78adac"

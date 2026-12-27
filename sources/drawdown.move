@@ -22,39 +22,21 @@ use pelusium_jobs::org_gate::{Self, Ancestry};
 use pelusium_jobs::proofs;
 use pelusium_jobs::qty;
 
-#[error(code = 0)]
-const ENotDrawdown: vector<u8> = b"exclusive claim is Drawdown only";
-#[error(code = 1)]
-const EHasClaim: vector<u8> = b"a live exclusive claim already exists";
-#[error(code = 2)]
-const ENoClaim: vector<u8> = b"no live exclusive claim";
-#[error(code = 3)]
-const EWrongFreighter: vector<u8> = b"sender is not the claim freighter";
-#[error(code = 4)]
-const EWrongBond: vector<u8> = b"claim bond is not the required amount";
-#[error(code = 5)]
-const ENotOverdue: vector<u8> = b"claim pickup deadline has not passed";
-#[error(code = 6)]
-const ETerminal: vector<u8> = b"job is already terminal";
-#[error(code = 7)]
-const ENoRoom: vector<u8> = b"no remaining quantity to claim";
-#[error(code = 8)]
-const ETtl: vector<u8> = b"claim ttl is above the snapshotted max";
-#[error(code = 9)]
-const EWrongTrust: vector<u8> = b"missing or wrong courier trust for this claim";
-#[error(code = 10)]
-const EWrongSource: vector<u8> = b"source entity is not the job source SSU";
-#[error(code = 11)]
-const EAlreadyChallenged: vector<u8> =
-    b"a source-missing challenge was already opened for this claim";
-#[error(code = 12)]
-const ENoChallenge: vector<u8> = b"no open source-missing challenge";
-#[error(code = 13)]
-const EChallengeOpen: vector<u8> =
-    b"an unrefuted source-missing challenge is still inside the fix window";
-#[error(code = 14)]
-const EAfterDeadline: vector<u8> =
-    b"source-missing challenge must be opened before the pickup deadline";
+const ENotDrawdown: u64 = 0;
+const EHasClaim: u64 = 1;
+const ENoClaim: u64 = 2;
+const EWrongFreighter: u64 = 3;
+const EWrongBond: u64 = 4;
+const ENotOverdue: u64 = 5;
+const ETerminal: u64 = 6;
+const ENoRoom: u64 = 7;
+const ETtl: u64 = 8;
+const EWrongTrust: u64 = 9;
+const EWrongSource: u64 = 10;
+const EAlreadyChallenged: u64 = 11;
+const ENoChallenge: u64 = 12;
+const EChallengeOpen: u64 = 13;
+const EAfterDeadline: u64 = 14;
 
 /// Open an exclusive claim on remaining available qty. Goods and origin-bid
 /// jobs need a live job-scoped approval; pickup_deadline is min(now+ttl,

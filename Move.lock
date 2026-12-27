@@ -34,17 +34,29 @@ use_environment = "dev"
 manifest_digest = "5AA6FA0A689CE6BD05669959F1A3F99EB8D22126B2094C8656A74DBA050BD7C9"
 deps = { core = "core", creation = "creation", power = "power", std = "MoveStdlib", sui = "Sui", variant = "variant" }
 
+[pinned.dev.armature]
+source = { local = "vendor/armature" }
+use_environment = "dev"
+manifest_digest = "DBC5C9FEEC6847C41F4A4AF4C1B4E9E255D487A84BED16E7B7E00E9958C88EDF"
+deps = { staking = "staking", std = "MoveStdlib", sui = "Sui" }
+
 [pinned.dev.pelusium_jobs]
 source = { root = true }
 use_environment = "dev"
-manifest_digest = "77A8423DCBE48DC520D140AE7B83B9E2F0F0C01CF4119539C7AF29E07C03AE5F"
-deps = { core = "core", creation = "creation", inventory = "inventory", power = "power", std = "MoveStdlib", sui = "Sui", variant = "variant" }
+manifest_digest = "76556F820F10681CEAF462CD0CBFD0DE9E44F0398618E31CF74A882F13EA1B0C"
+deps = { armature = "armature", core = "core", creation = "creation", inventory = "inventory", power = "power", staking = "staking", std = "MoveStdlib", sui = "Sui", variant = "variant" }
 
 [pinned.dev.power]
 source = { local = "vendor/power" }
 use_environment = "dev"
 manifest_digest = "3891B93818F06BC40238AFD275C2A1E49D275B93C97618D6B52FE9354A557C83"
 deps = { core = "core", creation = "creation", std = "MoveStdlib", sui = "Sui", variant = "variant" }
+
+[pinned.dev.staking]
+source = { local = "vendor/staking" }
+use_environment = "dev"
+manifest_digest = "16363423CD37589C5B9A56E3F9E984FED988276E0134635135B45CB4480A9484"
+deps = { std = "MoveStdlib", sui = "Sui" }
 
 [pinned.dev.variant]
 source = { local = "vendor/variant" }
@@ -82,17 +94,29 @@ use_environment = "testnet"
 manifest_digest = "5AA6FA0A689CE6BD05669959F1A3F99EB8D22126B2094C8656A74DBA050BD7C9"
 deps = { core = "core", creation = "creation", power = "power", std = "MoveStdlib", sui = "Sui", variant = "variant" }
 
+[pinned.testnet.armature]
+source = { local = "vendor/armature" }
+use_environment = "testnet"
+manifest_digest = "DBC5C9FEEC6847C41F4A4AF4C1B4E9E255D487A84BED16E7B7E00E9958C88EDF"
+deps = { staking = "staking", std = "MoveStdlib", sui = "Sui" }
+
 [pinned.testnet.pelusium_jobs]
 source = { root = true }
 use_environment = "testnet"
-manifest_digest = "77A8423DCBE48DC520D140AE7B83B9E2F0F0C01CF4119539C7AF29E07C03AE5F"
-deps = { core = "core", creation = "creation", inventory = "inventory", power = "power", std = "MoveStdlib", sui = "Sui", variant = "variant" }
+manifest_digest = "76556F820F10681CEAF462CD0CBFD0DE9E44F0398618E31CF74A882F13EA1B0C"
+deps = { armature = "armature", core = "core", creation = "creation", inventory = "inventory", power = "power", staking = "staking", std = "MoveStdlib", sui = "Sui", variant = "variant" }
 
 [pinned.testnet.power]
 source = { local = "vendor/power" }
 use_environment = "testnet"
 manifest_digest = "3891B93818F06BC40238AFD275C2A1E49D275B93C97618D6B52FE9354A557C83"
 deps = { core = "core", creation = "creation", std = "MoveStdlib", sui = "Sui", variant = "variant" }
+
+[pinned.testnet.staking]
+source = { local = "vendor/staking" }
+use_environment = "testnet"
+manifest_digest = "16363423CD37589C5B9A56E3F9E984FED988276E0134635135B45CB4480A9484"
+deps = { std = "MoveStdlib", sui = "Sui" }
 
 [pinned.testnet.variant]
 source = { local = "vendor/variant" }
@@ -111,6 +135,12 @@ source = { git = "https://github.com/MystenLabs/sui.git", subdir = "crates/sui-f
 use_environment = "testnet_stillness"
 manifest_digest = "38D8855849DF7CA0FAD3B9510DD9EC3755149F5B283E45CA6547194ADFF90D73"
 deps = { MoveStdlib = "MoveStdlib" }
+
+[pinned.testnet_stillness.armature]
+source = { local = "vendor/armature" }
+use_environment = "testnet_stillness"
+manifest_digest = "DBC5C9FEEC6847C41F4A4AF4C1B4E9E255D487A84BED16E7B7E00E9958C88EDF"
+deps = { staking = "staking", std = "MoveStdlib", sui = "Sui" }
 
 [pinned.testnet_stillness.core]
 source = { local = "vendor/core" }
@@ -133,14 +163,20 @@ deps = { core = "core", creation = "creation", power = "power", std = "MoveStdli
 [pinned.testnet_stillness.pelusium_jobs]
 source = { root = true }
 use_environment = "testnet_stillness"
-manifest_digest = "77A8423DCBE48DC520D140AE7B83B9E2F0F0C01CF4119539C7AF29E07C03AE5F"
-deps = { core = "core", creation = "creation", inventory = "inventory", power = "power", std = "MoveStdlib", sui = "Sui", variant = "variant" }
+manifest_digest = "76556F820F10681CEAF462CD0CBFD0DE9E44F0398618E31CF74A882F13EA1B0C"
+deps = { armature = "armature", core = "core", creation = "creation", inventory = "inventory", power = "power", staking = "staking", std = "MoveStdlib", sui = "Sui", variant = "variant" }
 
 [pinned.testnet_stillness.power]
 source = { local = "vendor/power" }
 use_environment = "testnet_stillness"
 manifest_digest = "3891B93818F06BC40238AFD275C2A1E49D275B93C97618D6B52FE9354A557C83"
 deps = { core = "core", creation = "creation", std = "MoveStdlib", sui = "Sui", variant = "variant" }
+
+[pinned.testnet_stillness.staking]
+source = { local = "vendor/staking" }
+use_environment = "testnet_stillness"
+manifest_digest = "16363423CD37589C5B9A56E3F9E984FED988276E0134635135B45CB4480A9484"
+deps = { std = "MoveStdlib", sui = "Sui" }
 
 [pinned.testnet_stillness.variant]
 source = { local = "vendor/variant" }

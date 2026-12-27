@@ -39,30 +39,18 @@ const MAX_PAUSE_INTERVALS: u64 = 64;
 const PAUSE_HISTORY_DF: vector<u8> = b"pause_history_v1";
 const DOCK_REGISTRY_DF: vector<u8> = b"dock_registry_v1";
 
-#[error(code = 0)]
-const EWrongVersion: vector<u8> = b"Package version does not match the shared config version";
-#[error(code = 1)]
-const ECreatePaused: vector<u8> = b"create is paused";
-#[error(code = 2)]
-const EAcceptPaused: vector<u8> = b"accept is paused";
-#[error(code = 3)]
-const EPickupPaused: vector<u8> = b"pickup is paused";
-#[error(code = 4)]
-const EDeliverPaused: vector<u8> = b"deliver is paused";
-#[error(code = 5)]
-const EBidsPaused: vector<u8> = b"bids are paused";
-#[error(code = 6)]
-const EClaimPaused: vector<u8> = b"claim is paused";
-#[error(code = 7)]
-const EFeeBpsAboveCap: vector<u8> = b"fee_bps must be <= 250";
-#[error(code = 8)]
-const ETreasuryIsZero: vector<u8> = b"treasury must not be the zero address";
-#[error(code = 9)]
-const EMaxSlices: vector<u8> = b"max_active_slices above cap";
-#[error(code = 10)]
-const EGraceRange: vector<u8> = b"grace/window out of range";
-#[error(code = 11)]
-const EStageCap: vector<u8> = b"job escrow exceeds stage cap";
+const EWrongVersion: u64 = 0;
+const ECreatePaused: u64 = 1;
+const EAcceptPaused: u64 = 2;
+const EPickupPaused: u64 = 3;
+const EDeliverPaused: u64 = 4;
+const EBidsPaused: u64 = 5;
+const EClaimPaused: u64 = 6;
+const EFeeBpsAboveCap: u64 = 7;
+const ETreasuryIsZero: u64 = 8;
+const EMaxSlices: u64 = 9;
+const EGraceRange: u64 = 10;
+const EStageCap: u64 = 11;
 
 public struct AdminCap has key, store { id: UID }
 

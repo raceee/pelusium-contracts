@@ -20,37 +20,21 @@ use pelusium_jobs::org_gate::{Self, Ancestry};
 use pelusium_jobs::proofs;
 use pelusium_jobs::qty;
 
-#[error(code = 0)]
-const ENotBonded: vector<u8> = b"this path is BondedHaul only";
-#[error(code = 1)]
-const EHasAssignment: vector<u8> = b"job is already assigned";
-#[error(code = 2)]
-const ENoAssignment: vector<u8> = b"job is not assigned";
-#[error(code = 3)]
-const EWrongBond: vector<u8> = b"assignment bond is not the required amount";
-#[error(code = 4)]
-const ETooEarly: vector<u8> = b"unpicked reclaim is not yet due";
-#[error(code = 5)]
-const EInCustody: vector<u8> = b"cannot reclaim after pickup";
-#[error(code = 6)]
+const ENotBonded: u64 = 0;
+const EHasAssignment: u64 = 1;
+const ENoAssignment: u64 = 2;
+const EWrongBond: u64 = 3;
+const ETooEarly: u64 = 4;
+const EInCustody: u64 = 5;
 #[allow(unused_const)]
-const EDesignated: vector<u8> = b"only the designated freighter may accept";
-#[error(code = 7)]
-const ETerminal: vector<u8> = b"job is already terminal";
-#[error(code = 8)]
-const EWrongTrust: vector<u8> = b"missing or wrong courier trust";
-#[error(code = 9)]
-const EWrongFreighter: vector<u8> = b"sender is not the assigned freighter";
-#[error(code = 10)]
-const EWrongSource: vector<u8> = b"source entity is not the job source SSU";
-#[error(code = 11)]
-const EAlreadyChallenged: vector<u8> =
-    b"a source-missing challenge was already opened for this assignment";
-#[error(code = 12)]
-const ENoChallenge: vector<u8> = b"no open source-missing challenge";
-#[error(code = 13)]
-const EAfterDeadline: vector<u8> =
-    b"source-missing challenge must be opened before the unpicked reclaim deadline";
+const EDesignated: u64 = 6;
+const ETerminal: u64 = 7;
+const EWrongTrust: u64 = 8;
+const EWrongFreighter: u64 = 9;
+const EWrongSource: u64 = 10;
+const EAlreadyChallenged: u64 = 11;
+const ENoChallenge: u64 = 12;
+const EAfterDeadline: u64 = 13;
 
 public fun accept(
     job: &mut Job,

@@ -11,16 +11,11 @@ use std::internal;
 use std::string::{Self, String};
 use pelusium_jobs::item_type;
 
-#[error(code = 0)]
-const EReceiveNotEnabled: vector<u8> = b"the dest SSU hasn't enabled Pelusium dropoff";
-#[error(code = 1)]
-const EActionShadowed: vector<u8> = b"an admin action shadows Pelusium's dropoff action";
-#[error(code = 2)]
-const EWrongActionShape: vector<u8> = b"the Pelusium dropoff action has the wrong shape";
-#[error(code = 3)]
-const EWrongDropoffEntity: vector<u8> = b"this request does not target the job's dest SSU";
-#[error(code = 4)]
-const EWrongComponent: vector<u8> = b"receive rule component does not match the job proof";
+const EReceiveNotEnabled: u64 = 0;
+const EActionShadowed: u64 = 1;
+const EWrongActionShape: u64 = 2;
+const EWrongDropoffEntity: u64 = 3;
+const EWrongComponent: u64 = 4;
 
 public struct ReceiveRule has drop {}
 
