@@ -5,6 +5,7 @@ use core::access_cap::AccessCap;
 use core::entity::Entity;
 use inventory::inventory::Inventory;
 use sui::balance::{Self, Balance};
+use sui::bcs;
 use sui::clock::{Self, Clock};
 use sui::coin::{Self, Coin};
 use sui::dynamic_field;
@@ -85,6 +86,11 @@ const ENotInventory: vector<u8> =
 #[error(code = 23)]
 const ECollateralBelowGoods: vector<u8> =
     b"collateral_mist must be 0 (default to goods) or at least goods_funded";
+#[error(code = 24)]
+const ESealIdentityMismatch: vector<u8> = b"Seal identity does not match this job";
+#[error(code = 25)]
+const ENotSealApprover: vector<u8> =
+    b"sender is not allowed to decrypt this job location";
 
 fun assert_deadline_leaves_min_haul(cfg: &Config, deadline_ms: u64, clock: &Clock) {
     let now = clock::timestamp_ms(clock);
@@ -859,6 +865,26 @@ public fun live_freighter(job: &Job): Option<address> {
     } else {
         option::none()
     }
+}
+
+/// Seal identity is this Job's object id (32 bytes). Existing jobs work
+/// without a nonce field; ciphertext cannot decrypt against a different job.
+public fun seal_identity(job: &Job): vector<u8> {
+    bcs::to_bytes(&object::id(job))
+}
+
+/// Seal access policy. First arg is the identity Seal encrypted to.
+/// Poster always; current live assigned/claim/slice freighter after Accept.
+/// Cancelled, expired, and reclaimed jobs drop the old freighter. Designated
+/// but unaccepted wallets fail. `entry` is required by Seal; `public` lets
+/// package tests call it. Not version-gated so decrypt still works during migrate.
+#[allow(lint(public_entry))]
+public entry fun seal_approve(id: vector<u8>, job: &Job, ctx: &TxContext) {
+    assert!(id == seal_identity(job), ESealIdentityMismatch);
+    let sender = tx_context::sender(ctx);
+    if (sender == job.poster) return;
+    if (freighter_is_live(job, sender)) return;
+    abort ENotSealApprover
 }
 
 /// True while `who` has a live claim, assignment, or undelivered slice.

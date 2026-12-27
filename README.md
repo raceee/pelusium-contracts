@@ -16,6 +16,8 @@ The `pelusium_jobs` package handles escrow, pickup, delivery, payout, and dock a
 
 The live package is an upgrade of the original package, so type and event origins use the original package ID.
 
+Private DES location decrypt uses `job::seal_approve`. The Seal identity is this Job's object id, so ciphertext cannot be reused on another job. The poster can always approve; the current live assigned, claim, or slice freighter can approve after Accept. Cancelled or reclaimed assignments drop the old freighter. This is a compatible addition; it does not change `Job` fields or existing function signatures.
+
 ## Integrating with Pelusium's freight board
 
 These contracts are MIT licensed. You can read them, audit them, and compose Move calls against them.
