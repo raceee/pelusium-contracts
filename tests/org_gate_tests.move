@@ -2,7 +2,7 @@
 /// Organization / team designation: poster may restrict Accept to an Armature
 /// OU and its current descendant teams, or to a team and its subteams.
 /// Parent-child is the live vault proof. Membership is live at accept.
-/// Individual designated_freighter still bypasses the OU object.
+/// Individual designated_freighter is exclusive: only that wallet may take the job.
 /// Seal stays poster + live assigned freighter — membership alone cannot decrypt.
 module pelusium_jobs::org_gate_tests;
 
@@ -14,6 +14,8 @@ use pelusium_jobs::bonded;
 use pelusium_jobs::drawdown;
 use pelusium_jobs::job::{Self, Job};
 use pelusium_jobs::org_gate;
+use pelusium_jobs::pickup;
+use pelusium_jobs::qty;
 use pelusium_jobs::world_fixtures as wf;
 use sui::object::{Self, ID};
 use sui::test_scenario as ts;
@@ -481,8 +483,8 @@ fun designated_freighter_accepts_without_ou() {
     ts::end(s);
 }
 
-#[test]
-fun org_member_accepts_when_other_wallet_is_designated() {
+#[test, expected_failure(abort_code = org_gate::ENotDesignated)]
+fun org_member_cannot_accept_when_other_wallet_is_designated() {
     let (mut s, src, dest) = boot();
     let org_id = share_org(&mut s, vector[MEMBER]);
     let job_id = post_bonded(&mut s, src, dest, option::some(OTHER));
@@ -805,5 +807,81 @@ fun unrelated_org_member_cannot_extend_to_gate() {
     let job_id = post_bonded(&mut s, src, dest, option::none());
     set_org(&mut s, job_id, org_id);
     accept_org(&mut s, job_id, src, dest, other, OTHER);
+    ts::end(s);
+}
+
+fun begin_walkup(s: &mut ts::Scenario, job_id: ID, src: ID, who: address) {
+    ts::next_tx(s, who);
+    let mut job = ts::take_shared_by_id<Job>(s, job_id);
+    let cfg = wf::take_cfg(s);
+    let mut exposure = wf::take_exposure(s);
+    let acl = ts::take_shared<AdminACL>(s);
+    let mut src_e = ts::take_shared_by_id<Entity>(s, src);
+    let clk = sui::clock::create_for_testing(s.ctx());
+    let q = job::available(&job);
+    let need = qty::slice_bond(job::bond_base(&job), q, job::total(&job));
+    let mut req = src_e.interact(pelusium_jobs::pickup_rule::action_name_str(), s.ctx());
+    let _ticket = pickup::begin_pickup(
+        &mut job, &cfg, &mut exposure, option::none(), &acl, &mut src_e, &mut req,
+        q, wf::mint_sui(need, s.ctx()), pickup::intent_walkup(), &clk, s.ctx(),
+    );
+    abort 0
+}
+
+fun begin_walkup_for_org(s: &mut ts::Scenario, job_id: ID, src: ID, unit_id: ID, who: address) {
+    ts::next_tx(s, who);
+    let mut job = ts::take_shared_by_id<Job>(s, job_id);
+    let cfg = wf::take_cfg(s);
+    let mut exposure = wf::take_exposure(s);
+    let acl = ts::take_shared<AdminACL>(s);
+    let mut src_e = ts::take_shared_by_id<Entity>(s, src);
+    let unit = ts::take_shared_by_id<OU>(s, unit_id);
+    let clk = sui::clock::create_for_testing(s.ctx());
+    let q = job::available(&job);
+    let need = qty::slice_bond(job::bond_base(&job), q, job::total(&job));
+    let mut req = src_e.interact(pelusium_jobs::pickup_rule::action_name_str(), s.ctx());
+    let ancestry = org_gate::ancestry_start(&unit);
+    let ticket = pickup::begin_pickup_for_org(
+        &mut job, &cfg, &mut exposure, option::none(), &acl, &mut src_e, &mut req,
+        q, wf::mint_sui(need, s.ctx()), pickup::intent_walkup(), &unit, ancestry, &clk, s.ctx(),
+    );
+    pickup::destroy_ticket_for_test(ticket);
+    core::request::destroy(req);
+    clk.destroy_for_testing();
+    ts::return_shared(unit);
+    ts::return_shared(acl);
+    ts::return_shared(src_e);
+    ts::return_shared(exposure);
+    ts::return_shared(cfg);
+    ts::return_shared(job);
+}
+
+#[test, expected_failure(abort_code = org_gate::EOrgObjectRequired)]
+fun outsider_cannot_walkup_org_gated_job() {
+    let (mut s, src, dest) = boot();
+    let org_id = share_org(&mut s, vector[MEMBER]);
+    let job_id = post_drawdown(&mut s, src, dest);
+    set_org(&mut s, job_id, org_id);
+    begin_walkup(&mut s, job_id, src, OTHER);
+    ts::end(s);
+}
+
+#[test]
+fun member_can_walkup_org_gated_job() {
+    let (mut s, src, dest) = boot();
+    let org_id = share_org(&mut s, vector[MEMBER]);
+    let job_id = post_drawdown(&mut s, src, dest);
+    set_org(&mut s, job_id, org_id);
+    begin_walkup_for_org(&mut s, job_id, src, org_id, MEMBER);
+    ts::end(s);
+}
+
+#[test, expected_failure(abort_code = org_gate::ENotOrgMember)]
+fun non_member_cannot_walkup_org_gated_job() {
+    let (mut s, src, dest) = boot();
+    let org_id = share_org(&mut s, vector[MEMBER]);
+    let job_id = post_drawdown(&mut s, src, dest);
+    set_org(&mut s, job_id, org_id);
+    begin_walkup_for_org(&mut s, job_id, src, org_id, OTHER);
     ts::end(s);
 }

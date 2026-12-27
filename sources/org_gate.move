@@ -353,19 +353,22 @@ public fun gate_unit(job: &Job): Option<ID> {
     }
 }
 
-fun designated_ok(job: &Job, sender: address): bool {
+/// Named freighter is exclusive: only that wallet may take the job.
+/// Returns true when a designated wallet is set and `sender` is that wallet.
+fun assert_designated_exclusive(job: &Job, sender: address): bool {
     let designated = job::designated_freighter(job);
-    option::is_some(&designated) && *option::borrow(&designated) == sender
+    if (option::is_none(&designated)) return false;
+    assert!(*option::borrow(&designated) == sender, ENotDesignated);
+    true
 }
 
-/// Old accept/claim: designated wallet, or ungated job. Org-gated jobs abort.
+/// Old accept/claim/walk-up: designated wallet, or ungated job. Org-gated jobs abort.
 public(package) fun assert_may_accept(job: &Job, sender: address) {
-    if (designated_ok(job, sender)) return;
+    if (assert_designated_exclusive(job, sender)) return;
     if (has_gate(job)) abort EOrgObjectRequired;
-    if (option::is_some(&job::designated_freighter(job))) abort ENotDesignated;
 }
 
-/// Org/team accept: designated wallet, or current member of `unit` whose
+/// Org/team take: designated wallet, or current member of `unit` whose
 /// ancestry ancestor is the gate (the team if set, else the organization).
 public(package) fun assert_may_accept_unit(
     job: &Job,
@@ -373,7 +376,7 @@ public(package) fun assert_may_accept_unit(
     unit: &OU,
     ancestry: Ancestry,
 ) {
-    if (designated_ok(job, sender)) {
+    if (assert_designated_exclusive(job, sender)) {
         destroy_ancestry(ancestry);
         return
     };
@@ -386,5 +389,8 @@ public(package) fun assert_may_accept_unit(
         return
     };
     destroy_ancestry(ancestry);
-    if (option::is_some(&job::designated_freighter(job))) abort ENotDesignated;
+}
+
+public(package) fun destroy_ancestry_for_pickup(proof: Ancestry) {
+    destroy_ancestry(proof);
 }

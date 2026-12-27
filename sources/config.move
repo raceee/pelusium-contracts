@@ -9,7 +9,7 @@ use sui::table::{Self, Table};
 use sui::transfer;
 use sui::tx_context::{Self, TxContext};
 
-const VERSION: u64 = 3;
+const VERSION: u64 = 4;
 const FALSE_CHALLENGE_PENALTY_BPS: u64 = 500;
 const DEFAULT_FEE_BPS: u64 = 200;
 const DEFAULT_GOODS_FEE_BPS: u64 = 200;
@@ -168,9 +168,10 @@ public fun package_version(): u64 { VERSION }
 public fun false_challenge_penalty_bps(): u64 { FALSE_CHALLENGE_PENALTY_BPS }
 public fun assert_version(cfg: &Config) { assert!(cfg.version == VERSION, EWrongVersion) }
 
-/// Compatible upgrade gate. Live shared `Config` objects were created at
-/// version 1 or 2; this package speaks version 3. Admin calls `migrate` once,
-/// then `dock_access::create_registry` once (init does not run on upgrade).
+/// Compatible upgrade gate. Live shared `Config` objects are at version 3;
+/// this package speaks version 4. Admin calls `migrate` in the same
+/// transaction as the package upgrade. DockRegistry already exists on live
+/// Config from the v3 upgrade — do not call `create_registry` again.
 public fun migrate(cfg: &mut Config, _: &AdminCap) {
     assert!(cfg.version < VERSION, EWrongVersion);
     cfg.version = VERSION;
