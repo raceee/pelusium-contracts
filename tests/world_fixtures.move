@@ -9,6 +9,8 @@
 /// `access::resolve` (or `verify_owner` on owner-signed paths).
 module pelusium_jobs::world_fixtures;
 
+use armature::capability_vault::CapabilityVault;
+use armature::ou::OU;
 use core::{
     access,
     access_cap::{Self, AccessCap},
@@ -31,6 +33,7 @@ use pelusium_jobs::pickup_rule;
 use pelusium_jobs::pickup;
 use pelusium_jobs::config::{Self, Config};
 use pelusium_jobs::job::{Self, Job};
+use pelusium_jobs::org_gate;
 use pelusium_jobs::courier_trust;
 use pelusium_jobs::approval;
 use pelusium_jobs::deliver;
@@ -216,7 +219,7 @@ public fun build_hangar_with_capacity(
     build_with_withdraw_gate(scenario, entity_num, owner, access_cap::caller_requirement(), capacity)
 }
 
-/// A dropoff its owner can deliver into safely. Same as `build_hangar`
+/// P1-17: a dropoff its owner can deliver into safely. Same as `build_hangar`
 /// except `"withdraw"` needs the owner's cap (`access_cap::Owner`), so only the
 /// owner can take cargo back out. Deposit stays caller-gated.
 public fun build_dropoff(
@@ -662,7 +665,7 @@ public fun hangar_to_ship_batch(
 
 /// One `deposit_batch` into `ship` whose items come from two hangars: `qty_a`
 /// of `type_a` from `src_a` first, then `qty_b` of `type_b` from `src_b`
-/// (a batch with mixed sources, so every item's source is checked).
+/// (P3-45: a batch with mixed sources, so every item's source is checked).
 public fun two_hangars_to_ship_batch(
     scenario: &mut ts::Scenario,
     courier: address,
@@ -741,7 +744,7 @@ public fun end_unload(scenario: &mut ts::Scenario, u: Unload) {
     ts::return_to_sender(scenario, cap);
 }
 
-/// A load in progress: the ship-signed withdraw from the pickup is done
+/// A load in progress (P2-33): the ship-signed withdraw from the pickup is done
 /// and the ship's `"deposit"` request is open and caller-verified. Hand `ship`,
 /// `req` and `item` to the Pelusium pickup call (which deposits), then `end_load`.
 public struct Load {
@@ -791,7 +794,7 @@ public fun end_load(scenario: &mut ts::Scenario, l: Load) {
 }
 
 // === Helpers copied verbatim from upstream inventory_tests.move @ acb0a16 ===
-// One local change: the owner's cap is taken by id, because a test
+// One local change (P1-17): the owner's cap is taken by id, because a test
 // owner can now hold several caps (the poster may own source and dest).
 
 /// Install the power grid on `e` if it is not there yet, with a Shell aboard so
@@ -1056,7 +1059,7 @@ macro fun run_operate_grid(
     ts::return_shared(entity);
 }
 
-/// Packed type used by most tests (countable units).
+/// Packed type used by most unified PoCs (countable units).
 public fun type_a(): u64 { 1001 }
 public fun default_qty(): u64 { 100 }
 public fun default_freight(): u64 { 1_000_000_000 }
@@ -1273,6 +1276,125 @@ public fun create_bonded_goods(
     let id = object::id(&job);
     ts::return_shared(job);
     id
+}
+
+fun take_created_job(scenario: &mut ts::Scenario, owner: address): ID {
+    ts::next_tx(scenario, owner);
+    let job = ts::take_shared<Job>(scenario);
+    let id = object::id(&job);
+    ts::return_shared(job);
+    id
+}
+
+/// BondedHaul create with org gate in the same transaction as share.
+public fun create_bonded_for_org(
+    scenario: &mut ts::Scenario,
+    owner: address,
+    src: ID,
+    dest: ID,
+    org_id: ID,
+    designated: Option<address>,
+): ID {
+    let record_id = ensure_units_variant(scenario, type_a(), 1);
+    ts::next_tx(scenario, owner);
+    let mut cfg = take_cfg(scenario);
+    let source = ts::take_shared_by_id<Entity>(scenario, src);
+    let dest_e = ts::take_shared_by_id<Entity>(scenario, dest);
+    let src_cap = ts::take_from_sender_by_id<AccessCap>(scenario, *option::borrow(&source.access_cap_id()));
+    let dest_cap = ts::take_from_sender_by_id<AccessCap>(scenario, *option::borrow(&dest_e.access_cap_id()));
+    let variant = ts::take_immutable_by_id<Variant>(scenario, record_id);
+    let org = ts::take_shared_by_id<OU>(scenario, org_id);
+    let clk = clock::create_for_testing(scenario.ctx());
+    let freight = mint_sui(default_freight(), scenario.ctx());
+    org_gate::create_single_haul_job_for_org(
+        &mut cfg, freight, option::none(), &source, &src_cap, &dest_e, &dest_cap,
+        &variant, type_a(), default_qty(), designated, min_window(), far_deadline(), 0, &org, &clk, scenario.ctx(),
+    );
+    clk.destroy_for_testing();
+    ts::return_shared(org);
+    ts::return_immutable(variant);
+    ts::return_to_sender(scenario, src_cap);
+    ts::return_to_sender(scenario, dest_cap);
+    ts::return_shared(source);
+    ts::return_shared(dest_e);
+    ts::return_shared(cfg);
+    take_created_job(scenario, owner)
+}
+
+/// BondedHaul create with team gate in the same transaction as share.
+public fun create_bonded_for_team(
+    scenario: &mut ts::Scenario,
+    owner: address,
+    src: ID,
+    dest: ID,
+    org_id: ID,
+    team_id: ID,
+    vault_id: ID,
+    designated: Option<address>,
+): ID {
+    let record_id = ensure_units_variant(scenario, type_a(), 1);
+    ts::next_tx(scenario, owner);
+    let mut cfg = take_cfg(scenario);
+    let source = ts::take_shared_by_id<Entity>(scenario, src);
+    let dest_e = ts::take_shared_by_id<Entity>(scenario, dest);
+    let src_cap = ts::take_from_sender_by_id<AccessCap>(scenario, *option::borrow(&source.access_cap_id()));
+    let dest_cap = ts::take_from_sender_by_id<AccessCap>(scenario, *option::borrow(&dest_e.access_cap_id()));
+    let variant = ts::take_immutable_by_id<Variant>(scenario, record_id);
+    let org = ts::take_shared_by_id<OU>(scenario, org_id);
+    let team = ts::take_shared_by_id<OU>(scenario, team_id);
+    let vault = ts::take_shared_by_id<CapabilityVault>(scenario, vault_id);
+    let clk = clock::create_for_testing(scenario.ctx());
+    let freight = mint_sui(default_freight(), scenario.ctx());
+    org_gate::create_single_haul_job_for_team(
+        &mut cfg, freight, option::none(), &source, &src_cap, &dest_e, &dest_cap,
+        &variant, type_a(), default_qty(), designated, min_window(), far_deadline(), 0,
+        &org, &team, &vault, &clk, scenario.ctx(),
+    );
+    clk.destroy_for_testing();
+    ts::return_shared(vault);
+    ts::return_shared(team);
+    ts::return_shared(org);
+    ts::return_immutable(variant);
+    ts::return_to_sender(scenario, src_cap);
+    ts::return_to_sender(scenario, dest_cap);
+    ts::return_shared(source);
+    ts::return_shared(dest_e);
+    ts::return_shared(cfg);
+    take_created_job(scenario, owner)
+}
+
+/// Drawdown create with org gate in the same transaction as share.
+public fun create_drawdown_for_org(
+    scenario: &mut ts::Scenario,
+    owner: address,
+    src: ID,
+    dest: ID,
+    org_id: ID,
+): ID {
+    let record_id = ensure_units_variant(scenario, type_a(), 1);
+    ts::next_tx(scenario, owner);
+    let mut cfg = take_cfg(scenario);
+    let source = ts::take_shared_by_id<Entity>(scenario, src);
+    let dest_e = ts::take_shared_by_id<Entity>(scenario, dest);
+    let src_cap = ts::take_from_sender_by_id<AccessCap>(scenario, *option::borrow(&source.access_cap_id()));
+    let dest_cap = ts::take_from_sender_by_id<AccessCap>(scenario, *option::borrow(&dest_e.access_cap_id()));
+    let variant = ts::take_immutable_by_id<Variant>(scenario, record_id);
+    let org = ts::take_shared_by_id<OU>(scenario, org_id);
+    let clk = clock::create_for_testing(scenario.ctx());
+    let freight = mint_sui(default_freight(), scenario.ctx());
+    org_gate::create_job_for_org(
+        &mut cfg, freight, option::none(), &source, &src_cap, &dest_e, &dest_cap,
+        &variant, type_a(), default_qty(), true, far_deadline(), 0, 0, &org, &clk, scenario.ctx(),
+    );
+    clk.destroy_for_testing();
+    ts::return_shared(org);
+    ts::return_immutable(variant);
+    ts::return_to_sender(scenario, src_cap);
+    ts::return_to_sender(scenario, dest_cap);
+    ts::return_shared(source);
+    ts::return_shared(dest_e);
+    ts::return_shared(cfg);
+    take_created_job(scenario, owner)
 }
 
 public fun approve_now(scenario: &mut ts::Scenario, job_id: ID, owner: address, src: ID, window_ms: u64) {

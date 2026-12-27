@@ -207,6 +207,75 @@ fun ungated_job_still_accepts() {
     ts::end(s);
 }
 
+/// Restriction must exist in the same transaction that shares the job.
+#[test]
+fun org_gate_present_when_job_is_shared() {
+    let (mut s, src, dest) = boot();
+    let org_id = share_org(&mut s, vector[MEMBER]);
+    let job_id = wf::create_bonded_for_org(&mut s, OWNER, src, dest, org_id, option::none());
+    ts::next_tx(&mut s, OWNER);
+    let job = ts::take_shared_by_id<Job>(&s, job_id);
+    assert!(org_gate::has_gate(&job));
+    assert!(option::destroy_some(org_gate::designated_org(&job)) == org_id);
+    assert!(option::is_none(&org_gate::designated_team(&job)));
+    ts::return_shared(job);
+    ts::end(s);
+}
+
+#[test, expected_failure(abort_code = org_gate::EOrgObjectRequired)]
+fun outsider_cannot_accept_job_created_for_org() {
+    let (mut s, src, dest) = boot();
+    let org_id = share_org(&mut s, vector[MEMBER]);
+    let job_id = wf::create_bonded_for_org(&mut s, OWNER, src, dest, org_id, option::none());
+    accept_plain(&mut s, job_id, src, dest, OTHER);
+    ts::end(s);
+}
+
+#[test]
+fun member_accepts_job_created_for_org() {
+    let (mut s, src, dest) = boot();
+    let org_id = share_org(&mut s, vector[MEMBER]);
+    let job_id = wf::create_bonded_for_org(&mut s, OWNER, src, dest, org_id, option::none());
+    accept_org(&mut s, job_id, src, dest, org_id, MEMBER);
+    ts::end(s);
+}
+
+#[test]
+fun team_gate_present_when_job_is_shared() {
+    let (mut s, src, dest) = boot();
+    let org_id = share_org(&mut s, vector[OWNER]);
+    let (team_id, vault_id) = share_team_under(&mut s, org_id, vector[MEMBER]);
+    let job_id = wf::create_bonded_for_team(
+        &mut s, OWNER, src, dest, org_id, team_id, vault_id, option::none(),
+    );
+    ts::next_tx(&mut s, OWNER);
+    let job = ts::take_shared_by_id<Job>(&s, job_id);
+    assert!(org_gate::has_gate(&job));
+    assert!(option::destroy_some(org_gate::gate_unit(&job)) == team_id);
+    ts::return_shared(job);
+    ts::end(s);
+}
+
+#[test]
+fun drawdown_org_gate_present_from_create() {
+    let (mut s, src, dest) = boot();
+    let org_id = share_org(&mut s, vector[MEMBER]);
+    let job_id = wf::create_drawdown_for_org(&mut s, OWNER, src, dest, org_id);
+    ts::next_tx(&mut s, OWNER);
+    let job = ts::take_shared_by_id<Job>(&s, job_id);
+    assert!(org_gate::has_gate(&job));
+    ts::return_shared(job);
+    ts::end(s);
+}
+
+#[test, expected_failure(abort_code = org_gate::EStakedOu)]
+fun staked_org_create_aborts() {
+    let (mut s, src, dest) = boot();
+    let org_id = share_staked(&mut s);
+    wf::create_bonded_for_org(&mut s, OWNER, src, dest, org_id, option::none());
+    ts::end(s);
+}
+
 #[test]
 fun org_member_accepts_for_org() {
     let (mut s, src, dest) = boot();

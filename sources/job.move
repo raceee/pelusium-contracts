@@ -295,11 +295,11 @@ public fun create_job(
 ) {
     let goods_coin = take_goods(&mut goods, ctx);
     option::destroy_none(goods);
-    create_inner(
+    transfer::share_object(create_inner(
         cfg, freight, goods_coin, source, source_cap, dest, dest_cap,
         variant, type_id, total_qty, allow_partial, option::none(), 0, deadline_ms, min_slice,
         Mode::Drawdown, option::none(), collateral_mist, clock, ctx,
-    );
+    ));
 }
 
 public fun create_single_haul_job(
@@ -322,15 +322,20 @@ public fun create_single_haul_job(
 ) {
     let goods_coin = take_goods(&mut goods, ctx);
     option::destroy_none(goods);
-    create_inner(
+    transfer::share_object(create_inner(
         cfg, freight, goods_coin, source, source_cap, dest, dest_cap,
         variant, type_id, total_qty, false, designated, sla_ms, deadline_ms, total_qty,
         Mode::BondedHaul, option::none(), collateral_mist, clock, ctx,
-    );
+    ));
 }
 
 fun take_goods(goods: &mut Option<Coin<SUI>>, ctx: &mut TxContext): Coin<SUI> {
     if (option::is_some(goods)) { option::extract(goods) } else { coin::zero(ctx) }
+}
+
+/// Share a newly created Job. Only this module may `share_object` a Job.
+public(package) fun share_created(job: Job) {
+    transfer::share_object(job);
 }
 
 public(package) fun create_inner(
@@ -354,7 +359,7 @@ public(package) fun create_inner(
     collateral_mist: u64,
     clock: &Clock,
     ctx: &mut TxContext,
-): ID {
+): Job {
     config::assert_create_not_paused(cfg);
     assert_deadline_leaves_min_haul(cfg, deadline_ms, clock);
     let poster = tx_context::sender(ctx);
@@ -470,8 +475,7 @@ public(package) fun create_inner(
         source.id(), dest.id(), type_id, total_qty, freight_mist, goods_mist, collateral_mist, deadline_ms, origin_bid,
         designated,
     );
-    transfer::share_object(job);
-    job_id
+    job
 }
 
 /// Resting-bid fill: dest proof is already on the bid; filler presents the source cap

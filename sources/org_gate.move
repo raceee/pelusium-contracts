@@ -5,10 +5,17 @@ module pelusium_jobs::org_gate;
 
 use armature::capability_vault::CapabilityVault;
 use armature::ou::{Self, OU};
+use core::access_cap::AccessCap;
+use core::entity::Entity;
+use sui::clock::Clock;
+use sui::coin::{Self, Coin};
 use sui::dynamic_field;
 use sui::event;
 use sui::object::{Self, ID};
+use sui::sui::SUI;
 use sui::tx_context::{Self, TxContext};
+use variant::variant::Variant;
+use pelusium_jobs::config::Config;
 use pelusium_jobs::job::{Self, Job};
 
 const ORG_GATE_DF: vector<u8> = b"org_gate_v1";
@@ -71,6 +78,20 @@ fun write_gate(job: &mut Job, org: ID, team: Option<ID>) {
     event::emit(OrgGateSet { job_id: job::id(job), org, team });
 }
 
+fun take_goods(goods: &mut Option<Coin<SUI>>, ctx: &mut TxContext): Coin<SUI> {
+    if (option::is_some(goods)) { option::extract(goods) } else { coin::zero(ctx) }
+}
+
+fun share_org_gated(mut job: Job, org: &OU, ctx: &TxContext) {
+    set_org_gate(&mut job, org, ctx);
+    job::share_created(job);
+}
+
+fun share_team_gated(mut job: Job, org: &OU, team: &OU, org_vault: &CapabilityVault, ctx: &TxContext) {
+    set_team_gate(&mut job, org, team, org_vault, ctx);
+    job::share_created(job);
+}
+
 /// Restrict Accept to the current board of `org`.
 public fun set_org_gate(job: &mut Job, org: &OU, ctx: &TxContext) {
     assert_poster_open(job, ctx);
@@ -99,6 +120,147 @@ public fun set_team_gate(
     assert!(org_vault.ou_id() == org_id, EWrongVault);
     assert!(org_vault.contains(*option::borrow(control)), ETeamNotInOrg);
     write_gate(job, org_id, option::some(team_id));
+}
+
+/// Drawdown create with an organization gate. Gate is set before share, so
+/// abort cannot leave an unrestricted job.
+public fun create_job_for_org(
+    cfg: &mut Config,
+    freight: Coin<SUI>,
+    mut goods: Option<Coin<SUI>>,
+    source: &Entity,
+    source_cap: &AccessCap,
+    dest: &Entity,
+    dest_cap: &AccessCap,
+    variant: &Variant,
+    type_id: u64,
+    total_qty: u64,
+    allow_partial: bool,
+    deadline_ms: u64,
+    min_slice: u64,
+    collateral_mist: u64,
+    org: &OU,
+    clock: &Clock,
+    ctx: &mut TxContext,
+) {
+    let goods_coin = take_goods(&mut goods, ctx);
+    option::destroy_none(goods);
+    share_org_gated(
+        job::create_inner(
+            cfg, freight, goods_coin, source, source_cap, dest, dest_cap,
+            variant, type_id, total_qty, allow_partial, option::none(), 0, deadline_ms, min_slice,
+            job::mode_drawdown(), option::none(), collateral_mist, clock, ctx,
+        ),
+        org,
+        ctx,
+    );
+}
+
+/// Drawdown create restricted to a direct team of `org`.
+public fun create_job_for_team(
+    cfg: &mut Config,
+    freight: Coin<SUI>,
+    mut goods: Option<Coin<SUI>>,
+    source: &Entity,
+    source_cap: &AccessCap,
+    dest: &Entity,
+    dest_cap: &AccessCap,
+    variant: &Variant,
+    type_id: u64,
+    total_qty: u64,
+    allow_partial: bool,
+    deadline_ms: u64,
+    min_slice: u64,
+    collateral_mist: u64,
+    org: &OU,
+    team: &OU,
+    org_vault: &CapabilityVault,
+    clock: &Clock,
+    ctx: &mut TxContext,
+) {
+    let goods_coin = take_goods(&mut goods, ctx);
+    option::destroy_none(goods);
+    share_team_gated(
+        job::create_inner(
+            cfg, freight, goods_coin, source, source_cap, dest, dest_cap,
+            variant, type_id, total_qty, allow_partial, option::none(), 0, deadline_ms, min_slice,
+            job::mode_drawdown(), option::none(), collateral_mist, clock, ctx,
+        ),
+        org,
+        team,
+        org_vault,
+        ctx,
+    );
+}
+
+/// BondedHaul create with an organization gate. Gate is set before share.
+public fun create_single_haul_job_for_org(
+    cfg: &mut Config,
+    freight: Coin<SUI>,
+    mut goods: Option<Coin<SUI>>,
+    source: &Entity,
+    source_cap: &AccessCap,
+    dest: &Entity,
+    dest_cap: &AccessCap,
+    variant: &Variant,
+    type_id: u64,
+    total_qty: u64,
+    designated: Option<address>,
+    sla_ms: u64,
+    deadline_ms: u64,
+    collateral_mist: u64,
+    org: &OU,
+    clock: &Clock,
+    ctx: &mut TxContext,
+) {
+    let goods_coin = take_goods(&mut goods, ctx);
+    option::destroy_none(goods);
+    share_org_gated(
+        job::create_inner(
+            cfg, freight, goods_coin, source, source_cap, dest, dest_cap,
+            variant, type_id, total_qty, false, designated, sla_ms, deadline_ms, total_qty,
+            job::mode_bonded(), option::none(), collateral_mist, clock, ctx,
+        ),
+        org,
+        ctx,
+    );
+}
+
+/// BondedHaul create restricted to a direct team of `org`.
+public fun create_single_haul_job_for_team(
+    cfg: &mut Config,
+    freight: Coin<SUI>,
+    mut goods: Option<Coin<SUI>>,
+    source: &Entity,
+    source_cap: &AccessCap,
+    dest: &Entity,
+    dest_cap: &AccessCap,
+    variant: &Variant,
+    type_id: u64,
+    total_qty: u64,
+    designated: Option<address>,
+    sla_ms: u64,
+    deadline_ms: u64,
+    collateral_mist: u64,
+    org: &OU,
+    team: &OU,
+    org_vault: &CapabilityVault,
+    clock: &Clock,
+    ctx: &mut TxContext,
+) {
+    let goods_coin = take_goods(&mut goods, ctx);
+    option::destroy_none(goods);
+    share_team_gated(
+        job::create_inner(
+            cfg, freight, goods_coin, source, source_cap, dest, dest_cap,
+            variant, type_id, total_qty, false, designated, sla_ms, deadline_ms, total_qty,
+            job::mode_bonded(), option::none(), collateral_mist, clock, ctx,
+        ),
+        org,
+        team,
+        org_vault,
+        ctx,
+    );
 }
 
 public fun has_gate(job: &Job): bool {
