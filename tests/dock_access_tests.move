@@ -453,8 +453,8 @@ fun walkup_does_not_open_a_claim_or_hold_dock() {
 }
 
 #[test]
-fun version_is_3() {
-    assert!(config::package_version() == 3);
+fun version_is_4() {
+    assert!(config::package_version() == 4);
 }
 
 #[test]

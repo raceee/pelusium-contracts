@@ -5,6 +5,7 @@ use core::access_cap::AccessCap;
 use core::entity::Entity;
 use inventory::inventory::Inventory;
 use sui::balance::{Self, Balance};
+use sui::bcs;
 use sui::clock::{Self, Clock};
 use sui::coin::{Self, Coin};
 use sui::dynamic_field;
@@ -34,57 +35,32 @@ const MARKER_APPROVAL: u64 = 1;
 const MARKER_STICKY: u64 = 1;
 const MARKER_REVOKED: u64 = 1;
 
-#[error(code = 0)]
-const EWrongConfig: vector<u8> = b"job was created under a different config";
-#[error(code = 1)]
-const EFreightZero: vector<u8> = b"freight must be positive";
-#[error(code = 2)]
-const EGoodsZero: vector<u8> = b"goods jobs require positive goods escrow";
-#[error(code = 3)]
-const EUnexpectedGoods: vector<u8> = b"freight-only jobs must not take goods escrow";
-#[error(code = 4)]
-const ENotPoster: vector<u8> = b"only the poster may cancel";
-#[error(code = 5)]
-const EHasClaim: vector<u8> = b"live exclusive claim blocks this action";
-#[error(code = 6)]
-const EHasAssignment: vector<u8> = b"assigned BondedHaul cannot use this exit";
-#[error(code = 7)]
-const ETerminal: vector<u8> = b"job is already terminal";
-#[error(code = 8)]
-const ENotDrawdown: vector<u8> = b"this path is Drawdown only";
-#[error(code = 9)]
-const ENotBonded: vector<u8> = b"this path is BondedHaul only";
-#[error(code = 10)]
-const EQtyInvariant: vector<u8> = b"quantity buckets do not sum to total";
-#[error(code = 11)]
-const ECloseTooEarly: vector<u8> = b"close_expired waits until deadline + exit grace";
-#[error(code = 12)]
-const EInCustody: vector<u8> = b"cannot close while cargo is in custody";
-#[error(code = 13)]
-const EWrongMode: vector<u8> = b"job mode does not allow this call";
-#[error(code = 14)]
-const ENotReady: vector<u8> = b"pickup or dropoff is not ready at create";
-#[error(code = 15)]
-const ESlaWindow: vector<u8> = b"sla must be at least the min pickup approval window";
-#[error(code = 16)]
-const ECancelQty: vector<u8> = b"cancel remainder is not a legal leftover";
-#[error(code = 17)]
-const ECloseBonded: vector<u8> = b"close_expired aborts on BondedHaul";
-#[error(code = 18)]
-const ECircular: vector<u8> = b"source and dest must be different SSUs";
-#[error(code = 19)]
-const ECooldown: vector<u8> = b"freighter is in claim cooldown";
-#[error(code = 20)]
-const EWrongType: vector<u8> = b"variant key does not match type_id";
-#[error(code = 21)]
-const EDeadlineInPast: vector<u8> =
-    b"Job deadline must leave at least the minimum haul time; pick a later deadline.";
-#[error(code = 22)]
-const ENotInventory: vector<u8> =
-    b"pickup or dropoff component is not an Inventory";
-#[error(code = 23)]
-const ECollateralBelowGoods: vector<u8> =
-    b"collateral_mist must be 0 (default to goods) or at least goods_funded";
+const EWrongConfig: u64 = 0;
+const EFreightZero: u64 = 1;
+const EGoodsZero: u64 = 2;
+const EUnexpectedGoods: u64 = 3;
+const ENotPoster: u64 = 4;
+const EHasClaim: u64 = 5;
+const EHasAssignment: u64 = 6;
+const ETerminal: u64 = 7;
+const ENotDrawdown: u64 = 8;
+const ENotBonded: u64 = 9;
+const EQtyInvariant: u64 = 10;
+const ECloseTooEarly: u64 = 11;
+const EInCustody: u64 = 12;
+const EWrongMode: u64 = 13;
+const ENotReady: u64 = 14;
+const ESlaWindow: u64 = 15;
+const ECancelQty: u64 = 16;
+const ECloseBonded: u64 = 17;
+const ECircular: u64 = 18;
+const ECooldown: u64 = 19;
+const EWrongType: u64 = 20;
+const EDeadlineInPast: u64 = 21;
+const ENotInventory: u64 = 22;
+const ECollateralBelowGoods: u64 = 23;
+const ESealIdentityMismatch: u64 = 24;
+const ENotSealApprover: u64 = 25;
 
 fun assert_deadline_leaves_min_haul(cfg: &Config, deadline_ms: u64, clock: &Clock) {
     let now = clock::timestamp_ms(clock);
@@ -289,11 +265,11 @@ public fun create_job(
 ) {
     let goods_coin = take_goods(&mut goods, ctx);
     option::destroy_none(goods);
-    create_inner(
+    transfer::share_object(create_inner(
         cfg, freight, goods_coin, source, source_cap, dest, dest_cap,
         variant, type_id, total_qty, allow_partial, option::none(), 0, deadline_ms, min_slice,
         Mode::Drawdown, option::none(), collateral_mist, clock, ctx,
-    );
+    ));
 }
 
 public fun create_single_haul_job(
@@ -316,15 +292,20 @@ public fun create_single_haul_job(
 ) {
     let goods_coin = take_goods(&mut goods, ctx);
     option::destroy_none(goods);
-    create_inner(
+    transfer::share_object(create_inner(
         cfg, freight, goods_coin, source, source_cap, dest, dest_cap,
         variant, type_id, total_qty, false, designated, sla_ms, deadline_ms, total_qty,
         Mode::BondedHaul, option::none(), collateral_mist, clock, ctx,
-    );
+    ));
 }
 
 fun take_goods(goods: &mut Option<Coin<SUI>>, ctx: &mut TxContext): Coin<SUI> {
     if (option::is_some(goods)) { option::extract(goods) } else { coin::zero(ctx) }
+}
+
+/// Share a newly created Job. Only this module may `share_object` a Job.
+public(package) fun share_created(job: Job) {
+    transfer::share_object(job);
 }
 
 public(package) fun create_inner(
@@ -348,7 +329,7 @@ public(package) fun create_inner(
     collateral_mist: u64,
     clock: &Clock,
     ctx: &mut TxContext,
-): ID {
+): Job {
     config::assert_create_not_paused(cfg);
     assert_deadline_leaves_min_haul(cfg, deadline_ms, clock);
     let poster = tx_context::sender(ctx);
@@ -464,8 +445,7 @@ public(package) fun create_inner(
         source.id(), dest.id(), type_id, total_qty, freight_mist, goods_mist, collateral_mist, deadline_ms, origin_bid,
         designated,
     );
-    transfer::share_object(job);
-    job_id
+    job
 }
 
 /// Resting-bid fill: dest proof is already on the bid; filler presents the source cap
@@ -859,6 +839,26 @@ public fun live_freighter(job: &Job): Option<address> {
     } else {
         option::none()
     }
+}
+
+/// Seal identity is this Job's object id (32 bytes). Existing jobs work
+/// without a nonce field; ciphertext cannot decrypt against a different job.
+public fun seal_identity(job: &Job): vector<u8> {
+    bcs::to_bytes(&object::id(job))
+}
+
+/// Seal access policy. First arg is the identity Seal encrypted to.
+/// Poster always; current live assigned/claim/slice freighter after Accept.
+/// Cancelled, expired, and reclaimed jobs drop the old freighter. Designated
+/// but unaccepted wallets fail. `entry` is required by Seal; `public` lets
+/// package tests call it. Not version-gated so decrypt still works during migrate.
+#[allow(lint(public_entry))]
+public entry fun seal_approve(id: vector<u8>, job: &Job, ctx: &TxContext) {
+    assert!(id == seal_identity(job), ESealIdentityMismatch);
+    let sender = tx_context::sender(ctx);
+    if (sender == job.poster) return;
+    if (freighter_is_live(job, sender)) return;
+    abort ENotSealApprover
 }
 
 /// True while `who` has a live claim, assignment, or undelivered slice.

@@ -21,26 +21,15 @@ use pelusium_jobs::pickup_rule;
 use pelusium_jobs::qty;
 use pelusium_jobs::receive_rule;
 
-#[error(code = 0)]
-const ENotPoster: vector<u8> = b"only the bid poster may cancel";
-#[error(code = 1)]
-const EWrongQty: vector<u8> = b"fill qty must equal the bid qty";
-#[error(code = 2)]
-const EFreightZero: vector<u8> = b"bid freight must be positive";
-#[error(code = 3)]
-const EFilled: vector<u8> = b"bid is already filled";
-#[error(code = 4)]
-const EDestNotReady: vector<u8> = b"dest is not ready for a resting bid";
-#[error(code = 5)]
-const EWrongType: vector<u8> = b"variant key does not match bid type_id";
-#[error(code = 6)]
-const EDeadlineInPast: vector<u8> = b"Bid deadline must be in the future; pick a later deadline.";
-#[error(code = 7)]
-const EDeadlineTooSoon: vector<u8> =
-    b"Bid deadline must leave at least the minimum haul time; pick a later deadline.";
-#[error(code = 8)]
-const ENotInventory: vector<u8> =
-    b"pickup or dropoff component is not an Inventory";
+const ENotPoster: u64 = 0;
+const EWrongQty: u64 = 1;
+const EFreightZero: u64 = 2;
+const EFilled: u64 = 3;
+const EDestNotReady: u64 = 4;
+const EWrongType: u64 = 5;
+const EDeadlineInPast: u64 = 6;
+const EDeadlineTooSoon: u64 = 7;
+const ENotInventory: u64 = 8;
 
 public struct RestingBid has key {
     id: UID,

@@ -8,19 +8,12 @@ use core::admin_service::{Self, Admin, AdminACL};
 use core::entity::Entity;
 use inventory::inventory::Withdrawal;
 
-#[error(code = 0)]
-const ENotDropoffOwner: vector<u8> = b"the cap is not the dest SSU's current AccessCap";
-#[error(code = 1)]
-const EDropoffUnproven: vector<u8> = b"the poster has not proven it owns the dest SSU yet";
-#[error(code = 2)]
-const EDropoffOwnerChanged: vector<u8> = b"the dest SSU's AccessCap changed since it was proven";
-#[error(code = 3)]
-const EDropoffWithdrawOpen: vector<u8> =
-    b"the dest SSU has a withdraw action not gated by its owner or a world admin";
-#[error(code = 4)]
-const ECourierIsAdmin: vector<u8> = b"a world admin cannot carry to a dest SSU it could empty";
-#[error(code = 5)]
-const EWrongDropoff: vector<u8> = b"this entity is not the job's dest SSU";
+const ENotDropoffOwner: u64 = 0;
+const EDropoffUnproven: u64 = 1;
+const EDropoffOwnerChanged: u64 = 2;
+const EDropoffWithdrawOpen: u64 = 3;
+const ECourierIsAdmin: u64 = 4;
+const EWrongDropoff: u64 = 5;
 
 /// The poster's proof: `cap` is `dropoff`'s current cap. Returns the cap id to record.
 public fun prove_owner(dropoff: &Entity, cap: &AccessCap): ID {

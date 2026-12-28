@@ -14,12 +14,14 @@ use sui::coin::{Self, Coin};
 use sui::object::{Self, ID};
 use sui::sui::SUI;
 use sui::tx_context::{Self, TxContext};
+use armature::ou::OU;
 use pelusium_jobs::approval;
 use pelusium_jobs::config::{Self, Config};
 use pelusium_jobs::courier_trust::{CourierExposure, VerifiedTrust};
 use pelusium_jobs::drawdown;
 use pelusium_jobs::events;
 use pelusium_jobs::job::{Self, Job};
+use pelusium_jobs::org_gate::{Self, Ancestry};
 use pelusium_jobs::pickup_rule;
 use pelusium_jobs::proofs;
 use pelusium_jobs::qty;
@@ -28,34 +30,20 @@ const INTENT_WALKUP: u8 = 0;
 const INTENT_CLAIM: u8 = 1;
 const INTENT_ASSIGNED: u8 = 2;
 
-#[error(code = 0)]
-const EWrongIntent: vector<u8> = b"pickup intent does not match job state";
-#[error(code = 1)]
-const EWrongBond: vector<u8> = b"posted bond does not match the required amount";
-#[error(code = 2)]
-const EWrongFreighter: vector<u8> = b"sender is not the claim or assigned freighter";
-#[error(code = 3)]
-const EClaimExpired: vector<u8> = b"exclusive claim pickup deadline has passed";
-#[error(code = 4)]
-const EWrongQty: vector<u8> = b"pickup qty does not match the claim or assignment";
-#[error(code = 5)]
-const EHasClaim: vector<u8> = b"walk-up is blocked while an exclusive claim is live";
-#[error(code = 6)]
-const EWrongItem: vector<u8> = b"withdrawn item does not match the pickup ticket";
-#[error(code = 7)]
-const EWrongShip: vector<u8> = b"ship cannot be the dest SSU";
-#[error(code = 8)]
-const EWrongTicket: vector<u8> = b"pickup ticket is not for this job";
-#[error(code = 9)]
-const ESliceCap: vector<u8> = b"active slice cap reached";
-#[error(code = 10)]
-const ETerminal: vector<u8> = b"job is already terminal";
-#[error(code = 11)]
-const EWrongMode: vector<u8> = b"walk-up pickup is Drawdown only";
-#[error(code = 12)]
-const EDeadline: vector<u8> = b"now + min slice sla exceeds the job deadline";
-#[error(code = 13)]
-const EPartial: vector<u8> = b"this job does not allow a partial walk-up pickup";
+const EWrongIntent: u64 = 0;
+const EWrongBond: u64 = 1;
+const EWrongFreighter: u64 = 2;
+const EClaimExpired: u64 = 3;
+const EWrongQty: u64 = 4;
+const EHasClaim: u64 = 5;
+const EWrongItem: u64 = 6;
+const EWrongShip: u64 = 7;
+const EWrongTicket: u64 = 8;
+const ESliceCap: u64 = 9;
+const ETerminal: u64 = 10;
+const EWrongMode: u64 = 11;
+const EDeadline: u64 = 12;
+const EPartial: u64 = 13;
 
 /// Hot potato. No drop / copy / store / key: must be consumed by confirm_pickup.
 public struct PickupTicket {
@@ -103,6 +91,70 @@ public fun begin_pickup(
         now + job::terms_min_slice_sla_ms(job::terms(job)) <= job::deadline_ms(job),
         EDeadline,
     );
+    if (intent == INTENT_WALKUP) {
+        org_gate::assert_may_accept(job, freighter);
+    };
+    begin_pickup_after_gate(
+        job, exposure, trust, source, req, qty, bond, intent, freighter, now,
+    )
+}
+
+public fun begin_pickup_for_org(
+    job: &mut Job,
+    cfg: &Config,
+    exposure: &mut CourierExposure,
+    mut trust: Option<VerifiedTrust>,
+    acl: &AdminACL,
+    source: &mut Entity,
+    req: &mut Request,
+    qty: u64,
+    bond: Coin<SUI>,
+    intent: u8,
+    org: &OU,
+    ancestry: Ancestry,
+    clock: &Clock,
+    ctx: &mut TxContext,
+): PickupTicket {
+    config::assert_pickup_not_paused(cfg, clock);
+    job::assert_config(job, cfg);
+    assert!(!job::is_terminal(job), ETerminal);
+    let freighter = tx_context::sender(ctx);
+    let now = clock::timestamp_ms(clock);
+    proofs::assert_not_self_dealing(
+        freighter,
+        job::poster(job),
+        job::seller(job),
+        job::proofs_source_prover(job),
+        job::proofs_dest_prover(job),
+        acl,
+    );
+    proofs::assert_source_unchanged(source, job::source_ssu(job), job::proofs_source_cap_id(job));
+    assert!(
+        now + job::terms_min_slice_sla_ms(job::terms(job)) <= job::deadline_ms(job),
+        EDeadline,
+    );
+    if (intent == INTENT_WALKUP) {
+        org_gate::assert_may_accept_unit(job, freighter, org, ancestry);
+    } else {
+        org_gate::destroy_ancestry_for_pickup(ancestry);
+    };
+    begin_pickup_after_gate(
+        job, exposure, trust, source, req, qty, bond, intent, freighter, now,
+    )
+}
+
+fun begin_pickup_after_gate(
+    job: &mut Job,
+    exposure: &mut CourierExposure,
+    mut trust: Option<VerifiedTrust>,
+    source: &mut Entity,
+    req: &mut Request,
+    qty: u64,
+    bond: Coin<SUI>,
+    intent: u8,
+    freighter: address,
+    now: u64,
+): PickupTicket {
     let (from_claim, from_assigned, take_bond, trust_value, take_qty) = if (intent == INTENT_WALKUP) {
         assert!(job::is_drawdown(job), EWrongMode);
         assert!(!job::has_claim(job), EHasClaim);
@@ -225,6 +277,23 @@ public fun confirm_pickup(
 public fun intent_walkup(): u8 { INTENT_WALKUP }
 public fun intent_claim(): u8 { INTENT_CLAIM }
 public fun intent_assigned(): u8 { INTENT_ASSIGNED }
+
+#[test_only]
+public fun destroy_ticket_for_test(ticket: PickupTicket) {
+    let PickupTicket {
+        job_id: _,
+        slice_seq: _,
+        source_id: _,
+        type_id: _,
+        qty: _,
+        freighter: _,
+        bond,
+        from_claim: _,
+        from_assigned: _,
+        trust_value_mist: _,
+    } = ticket;
+    sui::balance::destroy_for_testing(bond);
+}
 
 public fun ticket_qty(t: &PickupTicket): u64 { t.qty }
 public fun ticket_slice_seq(t: &PickupTicket): u64 { t.slice_seq }

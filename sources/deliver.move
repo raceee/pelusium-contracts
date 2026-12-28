@@ -18,39 +18,21 @@ use pelusium_jobs::job::{Self, Job};
 use pelusium_jobs::proofs;
 use pelusium_jobs::receive_rule;
 
-#[error(code = 0)]
-const ENoSlice: vector<u8> = b"This slice does not exist on the job.";
-#[error(code = 1)]
-const EWrongFreighter: vector<u8> = b"Only this slice's freighter can deliver it.";
-#[error(code = 2)]
-const EWrongItem: vector<u8> = b"The item does not match this slice.";
-#[error(code = 3)]
-const ENotBlocked: vector<u8> = b"Dropoff is not blocked, so this call does not apply.";
-#[error(code = 4)]
-const EStillBlocked: vector<u8> = b"Dropoff is still blocked; wait until it is ready to receive.";
-#[error(code = 5)]
-const EFixWindow: vector<u8> = b"The blocked-dropoff fix window has not elapsed yet.";
-#[error(code = 6)]
-const ENotExpired: vector<u8> = b"The slice SLA has not elapsed yet; wait until the delivery window ends.";
-#[error(code = 7)]
-const EBlocked: vector<u8> = b"This slice is in a blocked-dropoff window and cannot be delivered this way.";
-#[error(code = 8)]
-const EWrongDest: vector<u8> = b"This dest entity is not the job's dest SSU.";
-#[error(code = 9)]
-const EAlreadyCleared: vector<u8> = b"This slice's dropoff block was already cleared once.";
-#[error(code = 10)]
-const EAlreadyChallenged: vector<u8> =
-    b"a dest-missing challenge was already opened for this slice";
-#[error(code = 11)]
-const ENoChallenge: vector<u8> = b"no open dest-missing challenge";
-#[error(code = 12)]
-const EChallengeOpen: vector<u8> =
-    b"an unrefuted dest-missing challenge blocks expire_slice; settle_dest_missing instead";
-#[error(code = 13)]
-const EAfterDeadline: vector<u8> =
-    b"dest-missing challenge must be opened before the slice is expirable";
-#[error(code = 14)]
-const ETerminal: vector<u8> = b"job is already terminal";
+const ENoSlice: u64 = 0;
+const EWrongFreighter: u64 = 1;
+const EWrongItem: u64 = 2;
+const ENotBlocked: u64 = 3;
+const EStillBlocked: u64 = 4;
+const EFixWindow: u64 = 5;
+const ENotExpired: u64 = 6;
+const EBlocked: u64 = 7;
+const EWrongDest: u64 = 8;
+const EAlreadyCleared: u64 = 9;
+const EAlreadyChallenged: u64 = 10;
+const ENoChallenge: u64 = 11;
+const EChallengeOpen: u64 = 12;
+const EAfterDeadline: u64 = 13;
+const ETerminal: u64 = 14;
 
 public fun deliver(
     job: &mut Job,

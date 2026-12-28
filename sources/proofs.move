@@ -17,20 +17,13 @@ use pelusium_jobs::item_type;
 use pelusium_jobs::pickup_rule;
 use pelusium_jobs::receive_rule;
 
-#[error(code = 0)]
-const EPickupOwnerChanged: vector<u8> = b"source AccessCap changed since proof";
-#[error(code = 1)]
-const EDropoffOwnerChanged: vector<u8> = b"dest AccessCap changed since proof";
-#[error(code = 2)]
-const EFreightProverNotPoster: vector<u8> = b"freight source prover must be the poster";
-#[error(code = 3)]
-const ESelfDeal: vector<u8> = b"freighter cannot be poster, seller, prover, or a world admin";
-#[error(code = 4)]
-const ESourceNotReady: vector<u8> = b"source is not ready for Pelusium pickup";
-#[error(code = 5)]
-const EDestNotReady: vector<u8> = b"dest is not ready for Pelusium dropoff";
-#[error(code = 6)]
-const EWrongEntity: vector<u8> = b"entity is not the job's source or dest";
+const EPickupOwnerChanged: u64 = 0;
+const EDropoffOwnerChanged: u64 = 1;
+const EFreightProverNotPoster: u64 = 2;
+const ESelfDeal: u64 = 3;
+const ESourceNotReady: u64 = 4;
+const EDestNotReady: u64 = 5;
+const EWrongEntity: u64 = 6;
 
 public fun prove_source_owner(source: &Entity, cap: &AccessCap): (ID, address) {
     let cap_id = dropoff_guard::prove_owner(source, cap);

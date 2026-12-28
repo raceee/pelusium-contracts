@@ -4,17 +4,11 @@ module pelusium_jobs::item_type;
 
 use variant::variant::{Self, VariantKey};
 
-#[error(code = 0)]
-const EPackedTypeOverflow: vector<u8> =
-    b"type_id and variant_id must each fit in 32 bits and type_id must be non-zero";
-#[error(code = 1)]
-const EZeroQuantity: vector<u8> = b"quantity must be positive";
-#[error(code = 2)]
-const EQuantityNotWholeStep: vector<u8> = b"mass quantity must be a whole multiple of 0.0001 kg";
-#[error(code = 3)]
-const EBelowMinimum: vector<u8> = b"mass quantity must be at least 0.01 kg";
-#[error(code = 4)]
-const EDecimals: vector<u8> = b"qty_decimals must be 0 (countable) or 9 (mass)";
+const EPackedTypeOverflow: u64 = 0;
+const EZeroQuantity: u64 = 1;
+const EQuantityNotWholeStep: u64 = 2;
+const EBelowMinimum: u64 = 3;
+const EDecimals: u64 = 4;
 
 const BASE_TYPE_MASK: u64 = 0xFFFFFFFF;
 const GAME_DECIMALS: u8 = 4;

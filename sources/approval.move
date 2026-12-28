@@ -19,20 +19,13 @@ use pelusium_jobs::forfeit;
 use pelusium_jobs::job::{Self, Job, PickupApproval, UnusedExpiredPickupApproval};
 use pelusium_jobs::proofs;
 
-#[error(code = 0)]
-const ENotSourceOwner: vector<u8> = b"only the source cap holder / prover may approve or revoke";
-#[error(code = 1)]
-const EWindowTooShort: vector<u8> = b"approval window is below the snapshotted minimum";
-#[error(code = 2)]
-const ENoApproval: vector<u8> = b"no live pickup approval";
-#[error(code = 3)]
-const EApprovalExpired: vector<u8> = b"pickup approval expired";
-#[error(code = 4)]
-const EWrongFreighter: vector<u8> = b"approval is bound to a different freighter";
-#[error(code = 5)]
-const ENotAssigned: vector<u8> = b"BondedHaul approval requires an assigned freighter";
-#[error(code = 6)]
-const EWrongTrust: vector<u8> = b"exposure object does not match the job trust policy";
+const ENotSourceOwner: u64 = 0;
+const EWindowTooShort: u64 = 1;
+const ENoApproval: u64 = 2;
+const EApprovalExpired: u64 = 3;
+const EWrongFreighter: u64 = 4;
+const ENotAssigned: u64 = 5;
+const EWrongTrust: u64 = 6;
 
 const UNPICKED_RECLAIM_GRACE_MS: u64 = 259_200_000;
 

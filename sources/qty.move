@@ -4,16 +4,11 @@ module pelusium_jobs::qty;
 
 use pelusium_jobs::item_type;
 
-#[error(code = 0)]
-const EZeroDivisor: vector<u8> = b"divisor must be positive";
-#[error(code = 1)]
-const EOverflow: vector<u8> = b"u128 quotient does not fit in u64";
-#[error(code = 2)]
-const EQuantityNotStep: vector<u8> = b"quantity is not a whole mass step";
-#[error(code = 3)]
-const EQuantityBelowMin: vector<u8> = b"quantity is below the minimum stack";
-#[error(code = 4)]
-const ERemainderBelowMin: vector<u8> = b"leftover quantity would be below the minimum stack";
+const EZeroDivisor: u64 = 0;
+const EOverflow: u64 = 1;
+const EQuantityNotStep: u64 = 2;
+const EQuantityBelowMin: u64 = 3;
+const ERemainderBelowMin: u64 = 4;
 
 /// floor(a * b / d) with the product in u128.
 public fun mul_div_u128(a: u64, b: u64, d: u64): u64 {

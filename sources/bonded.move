@@ -2,6 +2,7 @@
 /// SLA+72h reclaim grace live here only (v2 M-1). Drawdown never calls this.
 module pelusium_jobs::bonded;
 
+use armature::ou::OU;
 use core::admin_service::AdminACL;
 use core::entity::Entity;
 use sui::clock::{Self, Clock};
@@ -15,41 +16,63 @@ use pelusium_jobs::courier_trust::{Self, CourierExposure, VerifiedTrust};
 use pelusium_jobs::events;
 use pelusium_jobs::forfeit;
 use pelusium_jobs::job::{Self, Job};
+use pelusium_jobs::org_gate::{Self, Ancestry};
 use pelusium_jobs::proofs;
 use pelusium_jobs::qty;
 
-#[error(code = 0)]
-const ENotBonded: vector<u8> = b"this path is BondedHaul only";
-#[error(code = 1)]
-const EHasAssignment: vector<u8> = b"job is already assigned";
-#[error(code = 2)]
-const ENoAssignment: vector<u8> = b"job is not assigned";
-#[error(code = 3)]
-const EWrongBond: vector<u8> = b"assignment bond is not the required amount";
-#[error(code = 4)]
-const ETooEarly: vector<u8> = b"unpicked reclaim is not yet due";
-#[error(code = 5)]
-const EInCustody: vector<u8> = b"cannot reclaim after pickup";
-#[error(code = 6)]
-const EDesignated: vector<u8> = b"only the designated freighter may accept";
-#[error(code = 7)]
-const ETerminal: vector<u8> = b"job is already terminal";
-#[error(code = 8)]
-const EWrongTrust: vector<u8> = b"missing or wrong courier trust";
-#[error(code = 9)]
-const EWrongFreighter: vector<u8> = b"sender is not the assigned freighter";
-#[error(code = 10)]
-const EWrongSource: vector<u8> = b"source entity is not the job source SSU";
-#[error(code = 11)]
-const EAlreadyChallenged: vector<u8> =
-    b"a source-missing challenge was already opened for this assignment";
-#[error(code = 12)]
-const ENoChallenge: vector<u8> = b"no open source-missing challenge";
-#[error(code = 13)]
-const EAfterDeadline: vector<u8> =
-    b"source-missing challenge must be opened before the unpicked reclaim deadline";
+const ENotBonded: u64 = 0;
+const EHasAssignment: u64 = 1;
+const ENoAssignment: u64 = 2;
+const EWrongBond: u64 = 3;
+const ETooEarly: u64 = 4;
+const EInCustody: u64 = 5;
+#[allow(unused_const)]
+const EDesignated: u64 = 6;
+const ETerminal: u64 = 7;
+const EWrongTrust: u64 = 8;
+const EWrongFreighter: u64 = 9;
+const EWrongSource: u64 = 10;
+const EAlreadyChallenged: u64 = 11;
+const ENoChallenge: u64 = 12;
+const EAfterDeadline: u64 = 13;
 
 public fun accept(
+    job: &mut Job,
+    cfg: &Config,
+    exposure: &mut CourierExposure,
+    trust: Option<VerifiedTrust>,
+    acl: &AdminACL,
+    source: &Entity,
+    dest: &Entity,
+    bond: Coin<SUI>,
+    clock: &Clock,
+    ctx: &mut TxContext,
+) {
+    let freighter = tx_context::sender(ctx);
+    org_gate::assert_may_accept(job, freighter);
+    accept_body(job, cfg, exposure, trust, acl, source, dest, bond, clock, ctx)
+}
+
+public fun accept_for_org(
+    job: &mut Job,
+    cfg: &Config,
+    exposure: &mut CourierExposure,
+    trust: Option<VerifiedTrust>,
+    acl: &AdminACL,
+    source: &Entity,
+    dest: &Entity,
+    org: &OU,
+    ancestry: Ancestry,
+    bond: Coin<SUI>,
+    clock: &Clock,
+    ctx: &mut TxContext,
+) {
+    let freighter = tx_context::sender(ctx);
+    org_gate::assert_may_accept_unit(job, freighter, org, ancestry);
+    accept_body(job, cfg, exposure, trust, acl, source, dest, bond, clock, ctx)
+}
+
+fun accept_body(
     job: &mut Job,
     cfg: &Config,
     exposure: &mut CourierExposure,
@@ -68,10 +91,6 @@ public fun accept(
     assert!(!job::has_assignment(job), EHasAssignment);
     job::clear_source_missing(job);
     let freighter = tx_context::sender(ctx);
-    let designated = job::designated_freighter(job);
-    if (option::is_some(&designated)) {
-        assert!(*option::borrow(&designated) == freighter, EDesignated);
-    };
     proofs::assert_not_self_dealing(
         freighter,
         job::poster(job),

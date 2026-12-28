@@ -16,6 +16,10 @@ The `pelusium_jobs` package handles escrow, pickup, delivery, payout, and dock a
 
 The live package is an upgrade of the original package, so type and event origins use the original package ID.
 
+Private DES location decrypt uses `job::seal_approve`. The Seal identity is this Job's object id, so ciphertext cannot be reused on another job. The poster can always approve; the current live assigned, claim, or slice freighter can approve after Accept. Cancelled or reclaimed assignments drop the old freighter. Membership in a designated organization does not grant decrypt. This is a compatible addition; it does not change `Job` fields or existing function signatures.
+
+A poster may restrict Accept to an organization, or to a team within that organization, via `org_gate` (`set_org_gate` / `set_team_gate`). Current board membership is checked on-chain at Accept (`accept_for_org` / `claim_remainder_for_org`). Ungated jobs and individually designated freighters keep using `accept` / `claim_remainder`. The gate is a dynamic field on `Job`; existing jobs keep working.
+
 ## Integrating with Pelusium's freight board
 
 These contracts are MIT licensed. You can read them, audit them, and compose Move calls against them.

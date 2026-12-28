@@ -619,16 +619,16 @@ fun clear_dest_block(s: &mut ts::Scenario, job_id: ID, dest: ID, now: u64) {
     ts::return_shared(job);
 }
 
-// --- VERSION == 3 and migrate ---
+// --- C-1: VERSION == 4 and migrate ---
 
 #[test]
-fun pol_version_is_3() {
-    assert!(config::package_version() == 3);
+fun pol_c1_version_is_4() {
+    assert!(config::package_version() == 4);
     assert!(config::false_challenge_penalty_bps() == 500);
 }
 
 #[test]
-fun pol_migrate_v1_to_v3() {
+fun pol_c1_migrate_v1_to_v4() {
     let (mut s, _src, _dest, _ship) = boot();
     ts::next_tx(&mut s, wf::admin());
     let mut cfg = wf::take_cfg(&s);
@@ -642,7 +642,7 @@ fun pol_migrate_v1_to_v3() {
 }
 
 #[test, expected_failure(abort_code = config::EWrongVersion)]
-fun pol_migrate_twice_aborts() {
+fun pol_c1_migrate_twice_aborts() {
     let (mut s, _src, _dest, _ship) = boot();
     ts::next_tx(&mut s, wf::admin());
     let mut cfg = wf::take_cfg(&s);
@@ -651,10 +651,10 @@ fun pol_migrate_twice_aborts() {
     abort 0
 }
 
-// --- clear_dropoff_blocked refutes so settle_dest_missing aborts ---
+// --- H-1: clear_dropoff_blocked refutes so settle_dest_missing aborts ---
 
 #[test, expected_failure(abort_code = deliver::ENoChallenge)]
-fun pol_clear_dropoff_blocked_refutes_settle_aborts() {
+fun pol_h1_clear_dropoff_blocked_refutes_settle_aborts() {
     let (mut s, src, dest, ship) = boot();
     let job_id = walkup_goods(&mut s, src, dest, ship);
 
@@ -688,10 +688,10 @@ fun pol_clear_dropoff_blocked_refutes_settle_aborts() {
     abort 0
 }
 
-// --- Blocked first, then dest-missing challenge + settle without slash ---
+// --- H-2: blocked first, then dest-missing challenge + settle without slash ---
 
 #[test]
-fun pol_blocked_then_dest_missing_settle() {
+fun pol_h2_blocked_then_dest_missing_settle() {
     let (mut s, src, dest, ship) = boot();
     let job_id = walkup_goods(&mut s, src, dest, ship);
 
@@ -732,10 +732,10 @@ fun pol_blocked_then_dest_missing_settle() {
     ts::end(s);
 }
 
-// --- Cleared-block redeliver grace after SLA still allows challenge ---
+// --- M-1: cleared-block redeliver grace after SLA still allows challenge ---
 
 #[test]
-fun pol_cleared_block_grace_challenge_settle() {
+fun pol_m1_cleared_block_grace_challenge_settle() {
     let (mut s, src, dest, ship) = boot();
     let job_id = walkup_goods(&mut s, src, dest, ship);
 
@@ -778,10 +778,10 @@ fun pol_cleared_block_grace_challenge_settle() {
     ts::end(s);
 }
 
-// --- Refute after clear does not re-stamp blocked_at or reopen ---
+// --- M-2: refute after clear does not re-stamp blocked_at or reopen ---
 
 #[test, expected_failure(abort_code = deliver::EAlreadyChallenged)]
-fun pol_refute_after_clear_no_restamp_no_reopen() {
+fun pol_m2_refute_after_clear_no_restamp_no_reopen() {
     let (mut s, src, dest, ship) = boot();
     let job_id = walkup_goods(&mut s, src, dest, ship);
 
@@ -827,10 +827,10 @@ fun pol_refute_after_clear_no_restamp_no_reopen() {
     abort 0
 }
 
-// --- Live-and-ready refute forfeits 5%; unready refute forfeits 0 ---
+// --- M-3: live-and-ready refute forfeits 5%; unready refute forfeits 0 ---
 
 #[test]
-fun pol_ready_refute_5pct_penalty() {
+fun pol_m3_ready_refute_5pct_penalty() {
     let (mut s, src, dest, _ship) = boot();
     let job_id = goods_ready(&mut s, src, dest);
     wf::claim_remainder(&mut s, FREIGHTER, job_id, src, 0);
@@ -857,7 +857,7 @@ fun pol_ready_refute_5pct_penalty() {
 }
 
 #[test]
-fun pol_unready_refute_zero_penalty() {
+fun pol_m3_unready_refute_zero_penalty() {
     let (mut s, src, dest, _ship) = boot();
     let job_id = goods_ready(&mut s, src, dest);
     wf::claim_remainder(&mut s, FREIGHTER, job_id, src, 0);
@@ -882,10 +882,10 @@ fun pol_unready_refute_zero_penalty() {
     ts::end(s);
 }
 
-// --- 5% penalty to seller/poster; SLA default does not reduce recovery ---
+// --- N-1: 5% penalty to seller/poster; SLA default does not reduce recovery ---
 
 #[test]
-fun pol_goods_penalty_to_seller_sla_not_reduced() {
+fun pol_n1_goods_penalty_to_seller_sla_not_reduced() {
     let (mut s, src, dest, ship) = boot();
     let job_id = walkup_goods(&mut s, src, dest, ship);
 
@@ -937,7 +937,7 @@ fun pol_goods_penalty_to_seller_sla_not_reduced() {
 }
 
 #[test]
-fun pol_freight_penalty_to_poster_sla_not_reduced() {
+fun pol_n1_freight_penalty_to_poster_sla_not_reduced() {
     let (mut s, src, dest, ship) = boot();
     let collateral = wf::default_goods();
     let job_id = wf::create_drawdown(
@@ -986,10 +986,10 @@ fun pol_freight_penalty_to_poster_sla_not_reduced() {
     ts::end(s);
 }
 
-// --- Blocked + pause overlap cannot challenge after expire_slice deadline ---
+// --- N-2: blocked + pause overlap cannot challenge after expire_slice deadline ---
 
 #[test, expected_failure(abort_code = deliver::EAfterDeadline)]
-fun pol_blocked_pause_cannot_challenge_after_expire_deadline() {
+fun pol_n2_blocked_pause_cannot_challenge_after_expire_deadline() {
     let (mut s, src, dest, ship) = boot();
     let job_id = walkup_goods(&mut s, src, dest, ship);
 
@@ -1017,10 +1017,10 @@ fun pol_blocked_pause_cannot_challenge_after_expire_deadline() {
     abort 0
 }
 
-// --- One reopen after pre-block convert; never a second reopen ---
+// --- N-3: one reopen after pre-block convert; never a second reopen ---
 
 #[test]
-fun pol_reopen_once_after_preblock_convert_settle() {
+fun pol_n3_reopen_once_after_preblock_convert_settle() {
     let (mut s, src, dest, ship) = boot();
     let job_id = walkup_goods(&mut s, src, dest, ship);
 
@@ -1080,7 +1080,7 @@ fun pol_reopen_once_after_preblock_convert_settle() {
 }
 
 #[test, expected_failure(abort_code = deliver::EAlreadyChallenged)]
-fun pol_cannot_reopen_after_postblock_refute() {
+fun pol_n3_cannot_reopen_after_postblock_refute() {
     let (mut s, src, dest, ship) = boot();
     let job_id = walkup_goods(&mut s, src, dest, ship);
 
